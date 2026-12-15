@@ -16,11 +16,9 @@ The contract is unaudited testnet software; see [Security](#security).
 
 ## Provenance
 
-This repository is a fresh history built on [TrueRoll](https://github.com/Stellar-Soroban/trueroll)
-(MIT, © 2026 Ayinkx and contributors — see [CONTRIBUTORS.md](CONTRIBUTORS.md)), imported as the
-initial commit. Everything described in this README as of the import is that existing baseline; new
-work built for Stellar Hacks: Full Orbit is dated in git history from 2026-12-15 onward and will be
-listed under "Full Orbit changes" in this README.
+The initial commit imports the TrueRoll baseline (MIT, © 2026 Ayinkx). Everything described in this
+README as of the import is that existing baseline; new work built for Stellar Hacks: Full Orbit is
+dated in git history from 2026-12-15 onward and is listed under "Full Orbit changes" in this README.
 
 ## How the game works
 
@@ -86,7 +84,7 @@ npm ci
 npm run dev               # http://localhost:5173
 ```
 
-The live app is at <https://stellar-soroban.github.io/trueroll/>. The house bot runs every five
+The live app is at <https://ayinkxlab.github.io/trueroll-orbit/>. The house bot runs every five
 minutes from GitHub Actions and needs the `HOUSE_SECRET` repository secret plus the `CONTRACT_ID`
 and `STELLAR_RPC_URL` repository variables.
 
@@ -157,9 +155,8 @@ so a game can wait up to about five minutes for the house reveal (see [Troublesh
 
 Issues are labelled by area and difficulty. [CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow.
 New here? Filter for [`good first issue`][gfi] — comment on an issue to claim it, no permission needed.
-Everyone who has landed work is listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
-[gfi]: https://github.com/Stellar-Soroban/trueroll/labels/good%20first%20issue
+[gfi]: https://github.com/AyinkxLab/trueroll-orbit/labels/good%20first%20issue
 
 ## License
 

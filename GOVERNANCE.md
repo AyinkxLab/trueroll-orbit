@@ -18,4 +18,4 @@ with a policy covering signers, upgrades and dispute resolution before that happ
 
 ## Contact
 
-Open an issue: <https://github.com/Stellar-Soroban/trueroll/issues>
+Open an issue: <https://github.com/AyinkxLab/trueroll-orbit/issues>

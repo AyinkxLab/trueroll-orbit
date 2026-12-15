@@ -6,8 +6,8 @@ acceptance criteria, so you do not need to guess the scope.
 ## Setup
 
 ```bash
-git clone https://github.com/Stellar-Soroban/trueroll.git
-cd trueroll
+git clone https://github.com/AyinkxLab/trueroll-orbit.git
+cd trueroll-orbit
 ```
 
 You need Node.js 20+, npm and Rust with the `wasm32v1-none` target (Rust 1.84+).

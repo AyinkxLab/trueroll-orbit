@@ -32,7 +32,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          VITE_BASE: /trueroll/
+          VITE_BASE: /trueroll-orbit/
           VITE_CONTRACT_ID: ${{ vars.CONTRACT_ID }}
           VITE_SOROBAN_RPC_URL: ${{ vars.STELLAR_RPC_URL }}
           VITE_NETWORK_PASSPHRASE: Test SDF Network ; September 2015

@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report vulnerabilities privately with GitHub's private vulnerability reporting:
-<https://github.com/Stellar-Soroban/trueroll/security/advisories/new>
+<https://github.com/AyinkxLab/trueroll-orbit/security/advisories/new>
 
 Please include what the issue is, how to reproduce it, and what an attacker could do with it. If the
 report is about the contract, include the function and the sequence of calls.

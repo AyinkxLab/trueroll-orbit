@@ -10,7 +10,7 @@ function createApp({ contract, rateLimit, log } = {}) {
   // Read-only public API, so a fixed origin list beats a wildcard.
   const allowedOrigins = (
     process.env.CORS_ORIGIN ||
-    "https://stellar-soroban.github.io,http://localhost:5173"
+    "https://ayinkxlab.github.io,http://localhost:5173"
   )
     .split(",")
     .map((origin) => origin.trim())
