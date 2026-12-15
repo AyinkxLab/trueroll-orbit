@@ -14,6 +14,14 @@ the roll after the bet is placed.
 The roll is only decided once the house reveals, so a player cannot see the outcome before committing.
 The contract is unaudited testnet software; see [Security](#security).
 
+## Provenance
+
+This repository is a fresh history built on [TrueRoll](https://github.com/Stellar-Soroban/trueroll)
+(MIT, © 2026 Ayinkx and contributors — see [CONTRIBUTORS.md](CONTRIBUTORS.md)), imported as the
+initial commit. Everything described in this README as of the import is that existing baseline; new
+work built for Stellar Hacks: Full Orbit is dated in git history from 2026-12-15 onward and will be
+listed under "Full Orbit changes" in this README.
+
 ## How the game works
 
 1. The house commits: `house_commit` stores `sha256(house_secret)` on the contract. Bets are refused
