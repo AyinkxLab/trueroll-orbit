@@ -145,6 +145,23 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 - Live app: <https://ayinkxlab.github.io/trueroll-orbit/> with `VITE_API_URL` built from the
   `API_URL` repository variable.
 
+### Verified end-to-end agent round (testnet, 2026-12-15)
+
+The demo agent (`frac{agent/agent.mjs}`, testnet account
+`GCFI35DBNFH7YT6X227DZKU6RLTV7BW56XZBUENV4T7ZLX2HTE4D2UJN`) completed one paid round on testnet:
+
+- Round ticket UUID: `9650646e-0200-4b62-9ba7-799b3316d8fd`, paid via x402 with `0.01` testnet USDC
+  (USDC balance of the `payTo` account rose to `0.0100000`).
+- x402 settlement transaction:
+  [`a5a254179a9aa2113f3c065be740b69d7082913617d4f773c4d868d0d05bdda2`](https://stellar.expert/explorer/testnet/tx/a5a254179a9aa2113f3c065be740b69d7082913617d4f773c4d868d0d05bdda2)
+- `place_bet` transaction:
+  [`0db8394f1b72f80f6e37c1552423d476c8fd0be5590905ae0db3ff0f38fe8fef`](https://stellar.expert/explorer/testnet/tx/0db8394f1b72f80f6e37c1552423d476c8fd0be5590905ae0db3ff0f38fe8fef)
+- `reveal_player` transaction:
+  [`ef9347bdddcb0318904809477b0a09d818fb25aa8dc6931da944d73b528e22dd`](https://stellar.expert/explorer/testnet/tx/ef9347bdddcb0318904809477b0a09d818fb25aa8dc6931da944d73b528e22dd)
+- Game `#1` was settled by the house bot: guess `4`, roll `4`, payout `5,000,000` stroops.
+  `GET /api/game/1` returns `status: "Settled"` and `GET /api/agent/rounds` lists the round without
+  any secret material.
+
 ## Troubleshooting
 
 ### Wallet not detected
