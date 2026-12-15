@@ -1,0 +1,144 @@
+const {
+  Account,
+  BASE_FEE,
+  Contract,
+  Networks,
+  TransactionBuilder,
+  nativeToScVal,
+  scValToNative,
+  rpc,
+} = require("@stellar/stellar-sdk");
+
+// Read-only simulations never sign, so the source just needs a valid shape.
+const DUMMY_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const STATUSES = ["WaitingForPlayerReveal", "WaitingForHouseReveal", "Settled", "Refunded"];
+
+// Soroban decodes unit enums as ["Settled"], older decoders returned an index.
+const statusName = (value) => {
+  if (Array.isArray(value)) return value[0] ?? "Unknown";
+  if (typeof value === "string") return value;
+  return STATUSES[Number(value)] ?? `Unknown(${value})`;
+};
+
+const toHex = (value) => {
+  if (!value) return null;
+  const bytes =
+    value instanceof Uint8Array
+      ? value
+      : Array.isArray(value)
+        ? Uint8Array.from(value)
+        : Uint8Array.from(Object.values(value));
+  return Buffer.from(bytes).toString("hex");
+};
+
+class ContractService {
+  constructor(options = {}) {
+    this.rpcUrl =
+      options.rpcUrl || process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
+    this.contractId = options.contractId || process.env.CONTRACT_ID || "";
+    const network = options.network || process.env.STELLAR_NETWORK || "testnet";
+    this.passphrase = network === "mainnet" ? Networks.PUBLIC : Networks.TESTNET;
+    this.server = options.server || new rpc.Server(this.rpcUrl, {
+      allowHttp: this.rpcUrl.startsWith("http://"),
+    });
+  }
+
+  contract() {
+    if (!this.contractId) {
+      throw new Error("CONTRACT_ID is not set, so the contract cannot be read");
+    }
+    return new Contract(this.contractId);
+  }
+
+  async read(func, params = []) {
+    const tx = new TransactionBuilder(new Account(DUMMY_SOURCE, "0"), {
+      fee: BASE_FEE,
+      networkPassphrase: this.passphrase,
+    })
+      .addOperation(this.contract().call(func, ...params))
+      .setTimeout(30)
+      .build();
+
+    const simulation = await this.server.simulateTransaction(tx);
+    if (!rpc.Api.isSimulationSuccess(simulation)) return undefined;
+    const retval = simulation.result?.retval;
+    return retval ? scValToNative(retval) : undefined;
+  }
+
+  static normalizeGame(raw) {
+    if (!raw) return null;
+    return {
+      id: Number(raw.id),
+      player: raw.player,
+      betAmount: Number(raw.bet_amount),
+      playerGuess: Number(raw.player_guess),
+      playerCommit: toHex(raw.player_commit),
+      houseCommit: toHex(raw.house_commit),
+      status: statusName(raw.status),
+      roll: Number(raw.roll),
+      payout: Number(raw.payout),
+      createdAt: Number(raw.created_at),
+    };
+  }
+
+  async getGame(gameId) {
+    const raw = await this.read("get_game", [
+      nativeToScVal(BigInt(gameId), { type: "u64" }),
+    ]);
+    return ContractService.normalizeGame(raw);
+  }
+
+  async getGameCount() {
+    const count = await this.read("get_game_count");
+    return Number(count ?? 0);
+  }
+
+  async getHouse() {
+    return this.read("get_house");
+  }
+
+  async getHouseCommit() {
+    const commit = await this.read("get_house_commit");
+    return toHex(commit);
+  }
+
+  async getPayoutMultiplier() {
+    const multiplier = await this.read("payout_multiplier");
+    return Number(multiplier ?? 5);
+  }
+
+  async getRecentGames(limit = 10) {
+    const count = await this.getGameCount();
+    const ids = [];
+    for (let id = count; id > 0 && ids.length < limit; id -= 1) ids.push(id);
+    const games = await Promise.all(
+      ids.map((id) => this.getGame(id).catch(() => null)),
+    );
+    return games.filter(Boolean);
+  }
+
+  async getStats() {
+    const [count, commit, recent] = await Promise.all([
+      this.getGameCount(),
+      this.getHouseCommit().catch(() => null),
+      this.getRecentGames(25).catch(() => []),
+    ]);
+    const settled = recent.filter((game) => game.status === "Settled");
+    const volume = settled.reduce((total, game) => total + game.betAmount, 0);
+    const paid = settled.reduce((total, game) => total + game.payout, 0);
+    return {
+      totalGames: count,
+      sampledGames: recent.length,
+      settledInSample: settled.length,
+      volumeStroops: volume,
+      paidOutStroops: paid,
+      houseCommit: commit,
+      sampledAt: new Date().toISOString(),
+    };
+  }
+}
+
+module.exports = ContractService;
+module.exports.ContractService = ContractService;
+module.exports.statusName = statusName;
+module.exports.toHex = toHex;
