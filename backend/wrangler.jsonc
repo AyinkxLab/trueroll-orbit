@@ -1,0 +1,25 @@
+{
+  "name": "trueroll-orbit-api",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "alias": { "iconv-lite": "./stubs/iconv-lite.cjs" },
+  "vars": {
+    "STELLAR_NETWORK": "testnet",
+    "STELLAR_RPC_URL": "https://soroban-testnet.stellar.org",
+    "CONTRACT_ID": "",
+    "CORS_ORIGIN": "https://ayinkxlab.github.io,http://localhost:5173",
+    "X402_NETWORK": "stellar:testnet",
+    "X402_PRICE": "$0.01",
+    "X402_TOKEN_CONTRACT": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "X402_FACILITATOR_URL": "https://www.x402.org/facilitator",
+    "AGENT_MIN_WAGER_STROOPS": "1000000"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "AGENT_KV",
+      "id": "f1a83304999147d8b46570719d06b234"
+    }
+  ]
+}

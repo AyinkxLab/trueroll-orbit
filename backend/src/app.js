@@ -21,7 +21,7 @@ function createApp({ contract, rateLimit, log, tickets, agent } = {}) {
   app.use(createRequestLogger(log));
   app.use(cors({ origin: allowedOrigins }));
   app.use("/api", createRateLimiter(rateLimit));
-  app.use(express.json());
+  // No endpoint accepts a JSON body, and body-parser's iconv-lite dependency breaks Workers bundling.
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
@@ -77,17 +77,14 @@ function createApp({ contract, rateLimit, log, tickets, agent } = {}) {
     }
   });
 
-  if (agent || process.env.AGENT_X402_PAY_TO) {
-    const agentConfig = typeof agent === "object" ? agent : agentConfigFromEnv();
-    app.use(
-      "/api/agent",
-      createAgentRouter({
-        contractService: service,
-        ticketStore: tickets || createMemoryTicketStore(),
-        config: agentConfig,
-      }),
-    );
-  }
+  app.use(
+    "/api/agent",
+    createAgentRouter({
+      contractService: service,
+      ticketStore: tickets || createMemoryTicketStore(),
+      config: typeof agent === "object" ? agent : agentConfigFromEnv(),
+    }),
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Endpoint not found" });
