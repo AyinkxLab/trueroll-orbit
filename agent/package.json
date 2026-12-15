@@ -1,0 +1,19 @@
+{
+  "name": "trueroll-orbit-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Demo x402 agent that plays TrueRoll Agent Mode rounds on Stellar testnet",
+  "type": "module",
+  "main": "agent.mjs",
+  "scripts": {
+    "start": "node agent.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.4.0",
+    "@x402/core": "^2.34.0",
+    "@x402/fetch": "^2.34.0",
+    "@x402/stellar": "^2.34.0",
+    "dotenv": "^16.4.5"
+  }
+}
