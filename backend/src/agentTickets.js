@@ -108,7 +108,14 @@ function payerFromPaymentHeader(headerValue, networkPassphrase) {
   }
 }
 
-async function buildPlaceBetXdr({ contractService, player, guess, wagerStroops, commitHex }) {
+async function buildPlaceBetXdr({
+  contractService,
+  player,
+  guess,
+  betType = 0,
+  wagerStroops,
+  commitHex,
+}) {
   const account = await contractService.server.getAccount(player);
   const tx = new TransactionBuilder(account, {
     fee: "100",
@@ -119,6 +126,7 @@ async function buildPlaceBetXdr({ contractService, player, guess, wagerStroops, 
         "place_bet",
         Address.fromString(player).toScVal(),
         nativeToScVal(BigInt(wagerStroops), { type: "i128" }),
+        nativeToScVal(betType, { type: "u32" }),
         nativeToScVal(guess, { type: "u32" }),
         nativeToScVal(Buffer.from(commitHex, "hex"), { type: "bytes" }),
       ),

@@ -29,16 +29,18 @@ function createApp({ contract, rateLimit, log, tickets, agent } = {}) {
 
   app.get("/api/house", async (_req, res, next) => {
     try {
-      const [house, commit, multiplier] = await Promise.all([
+      const [house, commit, multiplier, jackpot] = await Promise.all([
         service.getHouse().catch(() => null),
         service.getHouseCommit().catch(() => null),
         service.getPayoutMultiplier().catch(() => 5),
+        service.getJackpot ? service.getJackpot().catch(() => 0) : 0,
       ]);
       res.json({
         house,
         houseCommit: commit,
         acceptingBets: Boolean(commit),
         payoutMultiplier: multiplier,
+        jackpotStroops: jackpot,
         minBetStroops: 1_000_000,
       });
     } catch (error) {
@@ -57,6 +59,15 @@ function createApp({ contract, rateLimit, log, tickets, agent } = {}) {
       return res.json(game);
     } catch (error) {
       return next(error);
+    }
+  });
+
+  app.get("/api/leaderboard", async (_req, res, next) => {
+    try {
+      const leaders = service.getLeaderboard ? await service.getLeaderboard(50) : [];
+      res.json({ leaders });
+    } catch (error) {
+      next(error);
     }
   });
 

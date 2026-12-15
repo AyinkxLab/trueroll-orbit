@@ -71,11 +71,13 @@ class ContractService {
       id: Number(raw.id),
       player: raw.player,
       betAmount: Number(raw.bet_amount),
+      betType: Number(raw.bet_type ?? 0),
       playerGuess: Number(raw.player_guess),
       playerCommit: toHex(raw.player_commit),
       houseCommit: toHex(raw.house_commit),
       status: statusName(raw.status),
       roll: Number(raw.roll),
+      rollTwo: Number(raw.roll_two ?? 0),
       payout: Number(raw.payout),
       createdAt: Number(raw.created_at),
     };
@@ -105,6 +107,35 @@ class ContractService {
   async getPayoutMultiplier() {
     const multiplier = await this.read("payout_multiplier");
     return Number(multiplier ?? 5);
+  }
+
+  async getJackpot() {
+    const value = await this.read("get_jackpot");
+    return Number(value ?? 0);
+  }
+
+  async getLeaderboard(limit = 50) {
+    const games = await this.getRecentGames(limit);
+    const players = new Map();
+    for (const g of games) {
+      if (g.status !== "Settled") continue;
+      const row = players.get(g.player) ?? {
+        player: g.player,
+        games: 0,
+        wins: 0,
+        wageredStroops: 0,
+        payoutStroops: 0,
+      };
+      row.games += 1;
+      row.wins += g.payout > 0 ? 1 : 0;
+      row.wageredStroops += g.betAmount;
+      row.payoutStroops += g.payout;
+      players.set(g.player, row);
+    }
+    return [...players.values()]
+      .map((r) => ({ ...r, profitStroops: r.payoutStroops - r.wageredStroops }))
+      .sort((a, b) => b.profitStroops - a.profitStroops)
+      .slice(0, 10);
   }
 
   async getMaxBet() {

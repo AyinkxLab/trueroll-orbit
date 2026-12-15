@@ -3,6 +3,35 @@ export const MAX_BET_XLM = 1000;
 export const PAYOUT_MULTIPLIER = 5;
 export const REFUND_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+/** Game modes. betType matches the contract; payout is a multiple of the bet. */
+export const MODES = {
+  exact: { id: 0, label: "Exact", hint: "Guess the exact roll (1–6)" },
+  low: { id: 1, label: "Low 1–3", hint: "Win if the die rolls 1, 2 or 3" },
+  high: { id: 2, label: "High 4–6", hint: "Win if the die rolls 4, 5 or 6" },
+  sum: { id: 3, label: "2 Dice Sum", hint: "Bet on the sum of two dice (2–12)" },
+};
+
+export const SUM_MULTIPLIERS = {
+  2: 34,
+  3: 17,
+  4: 11,
+  5: 8,
+  6: 6,
+  7: 5,
+  8: 6,
+  9: 8,
+  10: 11,
+  11: 17,
+  12: 34,
+};
+
+/** Payout multiple for a mode and optional guess (exact die or sum). */
+export function payoutMultiplier(mode, guess) {
+  if (mode === "low" || mode === "high") return 1.9;
+  if (mode === "sum") return SUM_MULTIPLIERS[guess] ?? 0;
+  return PAYOUT_MULTIPLIER;
+}
+
 /**
  * Validates a bet typed by the player.
  * Returns { ok: true } or { ok: false, error } with a message safe to show.
@@ -44,7 +73,11 @@ export function describeGame(game) {
   if (game.status === "Settled") {
     const result =
       game.payout > 0 ? `You won ${game.payout / 10_000_000} XLM` : "You lost";
-    return `Game ${game.id} settled. The die rolled ${game.roll}. ${result}.`;
+    const rollText =
+      game.betType === 3
+        ? `The dice rolled ${game.roll} and ${game.rollTwo ?? 0} (sum ${game.roll + (game.rollTwo ?? 0)})`
+        : `The die rolled ${game.roll}`;
+    return `Game ${game.id} settled. ${rollText}. ${result}.`;
   }
   if (game.status === "Refunded") {
     return `Game ${game.id} was refunded.`;

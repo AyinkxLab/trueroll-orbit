@@ -99,6 +99,14 @@ The live app is at <https://ayinkxlab.github.io/trueroll-orbit/>. The house bot 
 minutes from GitHub Actions and needs the `HOUSE_SECRET` repository secret plus the `CONTRACT_ID`
 and `STELLAR_RPC_URL` repository variables.
 
+## Game modes and play features
+
+- **Exact 1-6** (5x), **Low 1-3 / High 4-6** (1.9x) and **Two-dice Sum 2-12** (odds table, ~96% RTP).
+- Two provably fair dice per round derived from XOR of the committed player and house secrets.
+- **Jackpot**: 2% of every losing bet goes into the pot; three exact wins in a row on the same player takes it (paid on-chain with the normal payout).
+- **Animated 3D dice**, synthesized sound effects, win confetti, share-result button.
+- **Live players feed**, **top-players leaderboard** and **auto-roll** (run 2, 3 or 5 rounds with one click).
+- Agent Mode (x402) accepts `mode=exact|low|high|sum` on `GET /api/agent/round`.
 ## Full Orbit changes (built 2026-12-15 onward)
 
 Everything below is new work added for Stellar Hacks: Full Orbit on top of the imported baseline.
@@ -136,7 +144,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Testnet deployment
 
-- Contract: `CA47YZFENEYXVDPBSUKXVA2NBQPV6P3EWPRNKUQULDZ75FWDQ2UDXMEM` (testnet, fresh deployment
+- Contract: `CDXZ6EO5VREAF5FCXXSO5B3PPOIC6LY3ASFSRAMRDHUIPARJU6OZM5L5` (testnet, fresh deployment
   funded with 5000 XLM; the house bot committed at `GAQRRAKBRBWH23QFE7ZZKWU4Z2MQVG4QZ7DWG44Q2VUCBS7ZQFYTWZRT`).
 - API: <https://trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
   `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`).

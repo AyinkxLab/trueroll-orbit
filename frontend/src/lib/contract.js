@@ -61,6 +61,11 @@ export async function getHouse() {
   return readValue("get_house");
 }
 
+export async function getJackpot() {
+  const value = await readValue("get_jackpot");
+  return value === undefined ? 0 : Number(value);
+}
+
 export async function getHouseCommit() {
   const commit = await readValue("get_house_commit");
   return commit ? toHex(commit) : null;
@@ -76,11 +81,13 @@ export function normalizeGame(raw) {
     id: Number(raw.id),
     player: raw.player,
     betAmount: Number(raw.bet_amount),
+    betType: Number(raw.bet_type ?? 0),
     playerGuess: Number(raw.player_guess),
     playerCommit: toHex(raw.player_commit),
     houseCommit: toHex(raw.house_commit),
     status: statusName(raw.status),
     roll: Number(raw.roll) || 0,
+    rollTwo: Number(raw.roll_two ?? 0),
     payout: Number(raw.payout),
     createdAt: Number(raw.created_at),
   };
@@ -162,12 +169,19 @@ export async function placeBet({
   address,
   amountStroops,
   guess,
+  betType = 0,
   commit,
   signTransaction,
 }) {
   const result = await submit(
     "place_bet",
-    [addressValue(address), i128(amountStroops), u32(guess), bytes32(commit)],
+    [
+      addressValue(address),
+      i128(amountStroops),
+      u32(betType),
+      u32(guess),
+      bytes32(commit),
+    ],
     address,
     signTransaction,
   );

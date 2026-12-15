@@ -67,12 +67,20 @@ function createAgentRouter({
   }
 
   const issueRound = async (req, res) => {
-    const { player, guess, wager } = req.query;
+    const { player, guess, wager, mode = "exact" } = req.query;
+    const betTypes = { exact: 0, low: 1, high: 2, sum: 3 };
+    const betType = betTypes[String(mode)];
+    if (betType === undefined) {
+      return res.status(400).json({ error: "mode must be exact, low, high or sum" });
+    }
     if (!player || !StrKey.isValidEd25519PublicKey(String(player))) {
       return res.status(400).json({ error: "player must be a valid Stellar address" });
     }
-    if (!/^[1-6]$/.test(String(guess))) {
+    if (betType === 0 && !/^[1-6]$/.test(String(guess))) {
       return res.status(400).json({ error: "guess must be an integer from 1 to 6" });
+    }
+    if (betType === 3 && (!/^\d+$/.test(String(guess)) || Number(guess) < 2 || Number(guess) > 12)) {
+      return res.status(400).json({ error: "sum guess must be an integer from 2 to 12" });
     }
     if (!/^\d+$/.test(String(wager))) {
       return res.status(400).json({ error: "wager must be a positive integer amount of stroops" });
@@ -108,7 +116,8 @@ function createAgentRouter({
       placeBetXdr = await buildPlaceBet({
         contractService,
         player,
-        guess: Number(guess),
+        guess: betType === 1 || betType === 2 ? 0 : Number(guess),
+        betType,
         wagerStroops,
         commitHex: commit,
       });
@@ -123,7 +132,9 @@ function createAgentRouter({
     const ticket = {
       roundId,
       player,
-      guess: Number(guess),
+      mode: String(mode),
+      betType,
+      guess: betType === 1 || betType === 2 ? 0 : Number(guess),
       wager: wagerStroops,
       secret,
       commit,
@@ -137,6 +148,7 @@ function createAgentRouter({
       await ticketStore.addSummary({
         roundId,
         player,
+        mode: ticket.mode,
         guess: ticket.guess,
         wager: ticket.wager,
         status: "ticket_issued",

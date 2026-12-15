@@ -87,3 +87,15 @@ describe("refundStatus", () => {
     expect(formatRefundWait(45 * 60 * 1000)).toBe("45m");
   });
 });
+
+import { payoutMultiplier, SUM_MULTIPLIERS } from "./bet";
+describe("payoutMultiplier", () => {
+  it("pays 5x exact, 1.9x low/high and the sum table", () => {
+    expect(payoutMultiplier("exact", 4)).toBe(5);
+    expect(payoutMultiplier("low")).toBe(1.9);
+    expect(payoutMultiplier("high")).toBe(1.9);
+    expect(payoutMultiplier("sum", 7)).toBe(5);
+    expect(payoutMultiplier("sum", 2)).toBe(SUM_MULTIPLIERS[2]);
+    expect(payoutMultiplier("sum", 12)).toBe(34);
+  });
+});

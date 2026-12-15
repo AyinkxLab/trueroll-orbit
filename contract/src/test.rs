@@ -59,7 +59,13 @@ fn place_bet_escrows_the_amount_and_counts_the_game() {
     client.house_commit(&client.get_house(), &hash(&env, &hs));
 
     let before = TokenClient::new(&env, &client.get_token()).balance(&player);
-    let id = client.place_bet(&player, &10_000_000, &3, &hash(&env, &secret(&env, 4u8)));
+    let id = client.place_bet(
+        &player,
+        &10_000_000,
+        &0,
+        &3,
+        &hash(&env, &secret(&env, 4u8)),
+    );
     let after = TokenClient::new(&env, &client.get_token()).balance(&player);
 
     assert_eq!(id, 1);
@@ -81,7 +87,13 @@ fn place_bet_escrows_the_amount_and_counts_the_game() {
 fn place_bet_without_house_commit_fails() {
     let env = Env::default();
     let (client, _c, _h, player) = deploy(&env);
-    client.place_bet(&player, &10_000_000, &3, &hash(&env, &secret(&env, 4u8)));
+    client.place_bet(
+        &player,
+        &10_000_000,
+        &0,
+        &3,
+        &hash(&env, &secret(&env, 4u8)),
+    );
 }
 
 #[test]
@@ -90,7 +102,13 @@ fn place_bet_rejects_an_out_of_range_guess() {
     let env = Env::default();
     let (client, _c, _h, player) = deploy(&env);
     client.house_commit(&client.get_house(), &hash(&env, &secret(&env, 3u8)));
-    client.place_bet(&player, &10_000_000, &7, &hash(&env, &secret(&env, 4u8)));
+    client.place_bet(
+        &player,
+        &10_000_000,
+        &0,
+        &7,
+        &hash(&env, &secret(&env, 4u8)),
+    );
 }
 
 #[test]
@@ -99,7 +117,7 @@ fn place_bet_rejects_a_bet_below_the_minimum() {
     let env = Env::default();
     let (client, _c, _h, player) = deploy(&env);
     client.house_commit(&client.get_house(), &hash(&env, &secret(&env, 3u8)));
-    client.place_bet(&player, &999_999, &3, &hash(&env, &secret(&env, 4u8)));
+    client.place_bet(&player, &999_999, &0, &3, &hash(&env, &secret(&env, 4u8)));
 }
 
 #[test]
@@ -111,9 +129,9 @@ fn reveal_flow_settles_and_pays_five_times_on_a_winning_guess() {
     client.house_commit(&house, &hash(&env, &house_secret));
 
     // Compute the roll the contract will produce so the guess can win.
-    let roll = combine(&player_secret, &house_secret);
+    let (roll, _roll_two) = combine_dice(&player_secret, &house_secret);
     let bet = 10_000_000;
-    let id = client.place_bet(&player, &bet, &roll, &hash(&env, &player_secret));
+    let id = client.place_bet(&player, &bet, &0, &roll, &hash(&env, &player_secret));
 
     let before = TokenClient::new(&env, &client.get_token()).balance(&player);
     client.reveal_player(&player, &id, &player_secret);
@@ -140,10 +158,10 @@ fn reveal_flow_pays_nothing_on_a_losing_guess() {
     let player_secret = secret(&env, 22u8);
     client.house_commit(&house, &hash(&env, &house_secret));
 
-    let roll = combine(&player_secret, &house_secret);
+    let (roll, _roll_two) = combine_dice(&player_secret, &house_secret);
     let wrong = if roll == 6 { 1 } else { roll + 1 };
     let bet = 10_000_000;
-    let id = client.place_bet(&player, &bet, &wrong, &hash(&env, &player_secret));
+    let id = client.place_bet(&player, &bet, &0, &wrong, &hash(&env, &player_secret));
 
     let contract_before = TokenClient::new(&env, &client.get_token()).balance(&contract_id);
     client.reveal_player(&player, &id, &player_secret);
@@ -161,7 +179,13 @@ fn reveal_player_rejects_a_mismatched_secret() {
     let env = Env::default();
     let (client, _c, _h, player) = deploy(&env);
     client.house_commit(&client.get_house(), &hash(&env, &secret(&env, 5u8)));
-    let id = client.place_bet(&player, &10_000_000, &3, &hash(&env, &secret(&env, 6u8)));
+    let id = client.place_bet(
+        &player,
+        &10_000_000,
+        &0,
+        &3,
+        &hash(&env, &secret(&env, 6u8)),
+    );
     client.reveal_player(&player, &id, &secret(&env, 8u8));
 }
 
@@ -171,7 +195,13 @@ fn house_reveal_before_the_player_does_is_rejected() {
     let (client, _c, house, player) = deploy(&env);
     let hs = secret(&env, 5u8);
     client.house_commit(&house, &hash(&env, &hs));
-    let id = client.place_bet(&player, &10_000_000, &3, &hash(&env, &secret(&env, 6u8)));
+    let id = client.place_bet(
+        &player,
+        &10_000_000,
+        &0,
+        &3,
+        &hash(&env, &secret(&env, 6u8)),
+    );
     assert!(client.try_reveal_house(&house, &id, &hs).is_err());
 }
 
@@ -182,7 +212,13 @@ fn a_non_house_address_cannot_reveal_the_house_secret() {
     let (client, _c, house, player) = deploy(&env);
     let hs = secret(&env, 5u8);
     client.house_commit(&house, &hash(&env, &hs));
-    let id = client.place_bet(&player, &10_000_000, &3, &hash(&env, &secret(&env, 6u8)));
+    let id = client.place_bet(
+        &player,
+        &10_000_000,
+        &0,
+        &3,
+        &hash(&env, &secret(&env, 6u8)),
+    );
     client.reveal_player(&player, &id, &secret(&env, 6u8));
     client.reveal_house(&Address::generate(&env), &id, &hs);
 }
@@ -195,7 +231,7 @@ fn refund_returns_the_bet_but_only_after_the_delay() {
     client.house_commit(&house, &hash(&env, &hs));
     env.ledger().set_timestamp(10_000);
     let bet = 10_000_000;
-    let id = client.place_bet(&player, &bet, &2, &hash(&env, &secret(&env, 12u8)));
+    let id = client.place_bet(&player, &bet, &0, &2, &hash(&env, &secret(&env, 12u8)));
 
     assert!(client.try_refund(&player, &id).is_err());
 
@@ -216,7 +252,7 @@ fn a_settled_game_cannot_be_refunded() {
     let ps = secret(&env, 32u8);
     client.house_commit(&house, &hash(&env, &hs));
     env.ledger().set_timestamp(1_000);
-    let id = client.place_bet(&player, &10_000_000, &2, &hash(&env, &ps));
+    let id = client.place_bet(&player, &10_000_000, &0, &2, &hash(&env, &ps));
     client.reveal_player(&player, &id, &ps);
     client.reveal_house(&house, &id, &hs);
 
@@ -232,7 +268,103 @@ fn place_bet_rejects_a_bet_above_the_maximum() {
     client.place_bet(
         &player,
         &(MAX_BET + 1),
+        &0,
         &3,
         &hash(&env, &secret(&env, 32u8)),
     );
+}
+
+#[test]
+fn over_under_pays_19_tenths_and_losing_bet_feeds_jackpot() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let hs = secret(&env, 41u8);
+    let ps = secret(&env, 42u8);
+    client.house_commit(&house, &hash(&env, &hs));
+    let (d1, _d2) = combine_dice(&ps, &hs);
+    let bet = 10_000_000;
+    // LOW wins when die one is 1-3, HIGH when 4-6.
+    let (bet_type, want_win) = if d1 <= 3 {
+        (BET_LOW, true)
+    } else {
+        (BET_HIGH, true)
+    };
+    let id = client.place_bet(&player, &bet, &bet_type, &0, &hash(&env, &ps));
+    let before = TokenClient::new(&env, &client.get_token()).balance(&player);
+    client.reveal_player(&player, &id, &ps);
+    client.reveal_house(&house, &id, &hs);
+    let after = TokenClient::new(&env, &client.get_token()).balance(&player);
+    assert!(want_win);
+    assert_eq!(after - before, 19_000_000);
+    assert_eq!(client.get_jackpot(), 0);
+}
+
+#[test]
+fn two_dice_sum_uses_table_multiplier() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let hs = secret(&env, 51u8);
+    let ps = secret(&env, 52u8);
+    client.house_commit(&house, &hash(&env, &hs));
+    let (d1, d2) = combine_dice(&ps, &hs);
+    let sum = d1 + d2;
+    let bet = 10_000_000;
+    let id = client.place_bet(&player, &bet, &BET_SUM, &sum, &hash(&env, &ps));
+    let before = TokenClient::new(&env, &client.get_token()).balance(&player);
+    client.reveal_player(&player, &id, &ps);
+    client.reveal_house(&house, &id, &hs);
+    let after = TokenClient::new(&env, &client.get_token()).balance(&player);
+    let game = client.get_game(&id).unwrap();
+    assert_eq!(game.roll + game.roll_two, sum);
+    assert_eq!(after - before, bet * sum_multiplier(sum));
+}
+
+#[test]
+fn three_exact_wins_in_a_row_take_the_jackpot() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let hs = secret(&env, 61u8);
+    client.house_commit(&house, &hash(&env, &hs));
+    let bet = 10_000_000;
+    // First a losing exact bet to seed the jackpot.
+    let lose_ps = secret(&env, 62u8);
+    let (d1, _) = combine_dice(&lose_ps, &hs);
+    let wrong = if d1 == 6 { 1 } else { d1 + 1 };
+    let id = client.place_bet(&player, &bet, &BET_EXACT, &wrong, &hash(&env, &lose_ps));
+    client.reveal_player(&player, &id, &lose_ps);
+    client.reveal_house(&house, &id, &hs);
+    let seeded = client.get_jackpot();
+    assert_eq!(seeded, bet * JACKPOT_BPS / 10_000);
+    assert_eq!(client.get_streak(&player), 0);
+
+    for byte in [63u8, 64u8, 65u8] {
+        let ps = secret(&env, byte);
+        let (r, _) = combine_dice(&ps, &hs);
+        let before = TokenClient::new(&env, &client.get_token()).balance(&player);
+        let gid = client.place_bet(&player, &bet, &BET_EXACT, &r, &hash(&env, &ps));
+        client.reveal_player(&player, &gid, &ps);
+        client.reveal_house(&house, &gid, &hs);
+        let after = TokenClient::new(&env, &client.get_token()).balance(&player);
+        if byte == 65u8 {
+            assert_eq!(after - before, bet * PAYOUT_MULTIPLIER - bet + seeded);
+            assert_eq!(client.get_jackpot(), 0);
+            assert_eq!(client.get_streak(&player), 0);
+        }
+    }
+}
+
+#[test]
+fn place_bet_rejects_unknown_bet_type() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    client.house_commit(&house, &hash(&env, &secret(&env, 71u8)));
+    assert!(client
+        .try_place_bet(
+            &player,
+            &10_000_000,
+            &9,
+            &1,
+            &hash(&env, &secret(&env, 72u8))
+        )
+        .is_err());
 }
