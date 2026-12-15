@@ -125,6 +125,17 @@ async function main() {
   );
   console.log("initialized");
 
+  // Bankroll the contract so a winning smoke bet can be paid.
+  await submit(
+    house,
+    new Contract(nativeSac).call(
+      "transfer",
+      houseAddress.toScVal(),
+      Address.fromString(contractId).toScVal(),
+      nativeToScVal(10_000_000, { type: "i128" }),
+    ),
+  );
+
   const houseSecret = crypto.randomBytes(32);
   await submit(
     house,
