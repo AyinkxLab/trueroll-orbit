@@ -2,8 +2,10 @@ const express = require("express");
 const cors = require("cors");
 const { createRateLimiter } = require("./rateLimit");
 const { createRequestLogger } = require("./requestLogger");
+const { createMemoryTicketStore } = require("./agentTickets");
+const { createAgentRouter, agentConfigFromEnv } = require("./agentRoutes");
 
-function createApp({ contract, rateLimit, log } = {}) {
+function createApp({ contract, rateLimit, log, tickets, agent } = {}) {
   const service = contract || new (require("./services/contract"))();
   const app = express();
 
@@ -74,6 +76,18 @@ function createApp({ contract, rateLimit, log } = {}) {
       next(error);
     }
   });
+
+  if (agent || process.env.AGENT_X402_PAY_TO) {
+    const agentConfig = typeof agent === "object" ? agent : agentConfigFromEnv();
+    app.use(
+      "/api/agent",
+      createAgentRouter({
+        contractService: service,
+        ticketStore: tickets || createMemoryTicketStore(),
+        config: agentConfig,
+      }),
+    );
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Endpoint not found" });

@@ -107,6 +107,11 @@ class ContractService {
     return Number(multiplier ?? 5);
   }
 
+  async getMaxBet() {
+    const value = await this.read("max_bet");
+    return Number(value);
+  }
+
   async getRecentGames(limit = 10) {
     const count = await this.getGameCount();
     const ids = [];
