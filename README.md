@@ -147,7 +147,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Verified end-to-end agent round (testnet, 2026-12-15)
 
-The demo agent (`frac{agent/agent.mjs}`, testnet account
+The demo agent (`agent/agent.mjs`, testnet account
 `GCFI35DBNFH7YT6X227DZKU6RLTV7BW56XZBUENV4T7ZLX2HTE4D2UJN`) completed one paid round on testnet:
 
 - Round ticket UUID: `9650646e-0200-4b62-9ba7-799b3316d8fd`, paid via x402 with `0.01` testnet USDC
