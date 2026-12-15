@@ -27,4 +27,23 @@ export default {
     }
     return handleAsNodeRequest(PORT, request);
   },
+
+  // GitHub's cron on this repo doesn't fire reliably; dispatch the house bot ourselves.
+  async scheduled(_controller, env) {
+    if (!env.GH_DISPATCH_TOKEN) return;
+    const res = await fetch(
+      "https://api.github.com/repos/AyinkxLab/trueroll-orbit/actions/workflows/house.yml/dispatches",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "trueroll-orbit-house-cron",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ref: "main" }),
+      },
+    );
+    if (!res.ok) console.error("house dispatch failed", res.status);
+  },
 };
