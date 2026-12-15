@@ -138,7 +138,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 - Contract: `CA47YZFENEYXVDPBSUKXVA2NBQPV6P3EWPRNKUQULDZ75FWDQ2UDXMEM` (testnet, fresh deployment
   funded with 5000 XLM; the house bot committed at `GAQRRAKBRBWH23QFE7ZZKWU4Z2MQVG4QZ7DWG44Q2VUCBS7ZQFYTWZRT`).
-- API: <https://d67fb7f6-trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
+- API: <https://trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
   `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`).
   `/health`, `/api/house` (`acceptingBets: true`), `/api/agent/info` (`enabled: true`) and the unpaid
   402 challenge are live; the deployed config lives in `backend/wrangler.jsonc`.
