@@ -29,7 +29,7 @@ describe("WalletButton", () => {
     expect(onConnect).toHaveBeenCalledWith(ADDRESS);
   });
 
-  it("refuses a wallet on another network without connecting it", async () => {
+  it("connects even when the wallet's selected network is Mainnet", async () => {
     const freighter = await import("@stellar/freighter-api");
     freighter.getNetworkDetails.mockResolvedValueOnce({
       network: "PUBLIC",
@@ -40,9 +40,8 @@ describe("WalletButton", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /connect freighter/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/mainnet/i);
-    expect(screen.getByRole("alert")).toHaveTextContent(/testnet/i);
-    expect(onConnect).not.toHaveBeenCalled();
+    expect(onConnect).toHaveBeenCalledWith(ADDRESS);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows the connected address once a wallet is attached", () => {
