@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { signTransaction } from "@stellar/freighter-api";
 import WalletButton from "./components/WalletButton";
+import AgentPanel from "./components/AgentPanel";
 import {
   describeGame,
   formatRefundWait,
@@ -700,6 +701,8 @@ const App = () => {
           )}
         </div>
       </main>
+
+      <AgentPanel />
 
       <footer className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-12 flex flex-col md:flex-row flex-wrap justify-between items-start md:items-center gap-4 md:gap-6 opacity-20 hover:opacity-50 transition-opacity">
         <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3 sm:gap-4 md:gap-8 text-[10px] font-black uppercase tracking-[0.2em]">

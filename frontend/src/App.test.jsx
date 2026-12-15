@@ -31,6 +31,8 @@ vi.mock("./lib/contract", () => ({
   toStroops: (v) => v * 10_000_000,
 }));
 
+vi.mock("./components/AgentPanel", () => ({ default: () => null }));
+
 import App from "./App";
 import * as contract from "./lib/contract";
 import * as freighter from "@stellar/freighter-api";
