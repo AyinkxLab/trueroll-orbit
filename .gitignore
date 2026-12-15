@@ -28,3 +28,6 @@ Thumbs.db
 # Scratch
 .tmp-issues/
 *.log
+.wrangler/
+.wrangler-tmp/
+.dev.vars
