@@ -373,6 +373,7 @@ fn place_bet_rejects_unknown_bet_type() {
 
 const ARCADE_BET: i128 = 10_000_000;
 
+#[allow(clippy::too_many_arguments)]
 fn play_arcade(
     env: &Env,
     client: &TrueRollClient,
