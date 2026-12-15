@@ -21,6 +21,14 @@ pub const BET_EXACT: u32 = 0;
 pub const BET_LOW: u32 = 1;
 pub const BET_HIGH: u32 = 2;
 pub const BET_SUM: u32 = 3;
+pub const BET_COIN: u32 = 4;
+pub const BET_WAR: u32 = 5;
+pub const BET_RPS: u32 = 6;
+pub const BET_PLINKO: u32 = 7;
+pub const BET_WHEEL: u32 = 8;
+pub const BET_CRASH: u32 = 9;
+pub const BET_MINES: u32 = 10;
+pub const BET_LOTTO: u32 = 11;
 /// A player may reclaim an unsettled bet after this long.
 pub const REFUND_DELAY_SECS: u64 = 86_400;
 const TTL_THRESHOLD: u32 = 17_280; // ~1 day
@@ -187,6 +195,36 @@ impl TrueRoll {
                     return Err(DiceError::InvalidGuess);
                 }
             }
+            BET_COIN | BET_WAR => {
+                if player_guess > 1 {
+                    return Err(DiceError::InvalidGuess);
+                }
+            }
+            BET_RPS => {
+                if player_guess > 2 {
+                    return Err(DiceError::InvalidGuess);
+                }
+            }
+            BET_PLINKO | BET_WHEEL => {
+                if player_guess != 0 {
+                    return Err(DiceError::InvalidGuess);
+                }
+            }
+            BET_CRASH => {
+                if !(11..=100).contains(&player_guess) {
+                    return Err(DiceError::InvalidGuess);
+                }
+            }
+            BET_MINES => {
+                if !valid_mine_picks(player_guess) {
+                    return Err(DiceError::InvalidGuess);
+                }
+            }
+            BET_LOTTO => {
+                if player_guess >= 100 {
+                    return Err(DiceError::InvalidGuess);
+                }
+            }
             _ => return Err(DiceError::InvalidBetType),
         }
         if bet_amount < MIN_BET {
@@ -300,34 +338,38 @@ impl TrueRoll {
             .get(&SecretKey::PlayerSecret(game_id))
             .ok_or(DiceError::WrongPhase)?;
 
-        let (roll, roll_two) = combine_dice(&player_secret, &house_secret);
-        let sum = roll + roll_two;
+        let (d1, d2) = combine_dice(&player_secret, &house_secret);
+        let seed = xor_bytes(&player_secret, &house_secret);
+        let sum = d1 + d2;
+        let mut roll = d1;
+        let mut roll_two = d2;
+        let mut is_push = false;
         let (mut payout, won) = match game.bet_type {
             BET_EXACT => (
-                if roll == game.player_guess {
+                if d1 == game.player_guess {
                     game.bet_amount
                         .checked_mul(PAYOUT_MULTIPLIER)
                         .ok_or(DiceError::Overflow)?
                 } else {
                     0
                 },
-                roll == game.player_guess,
+                d1 == game.player_guess,
             ),
             BET_LOW => (
-                if roll <= 3 {
+                if d1 <= 3 {
                     checked_mul_div(game.bet_amount, 19, 10)?
                 } else {
                     0
                 },
-                roll <= 3,
+                d1 <= 3,
             ),
             BET_HIGH => (
-                if roll >= 4 {
+                if d1 >= 4 {
                     checked_mul_div(game.bet_amount, 19, 10)?
                 } else {
                     0
                 },
-                roll >= 4,
+                d1 >= 4,
             ),
             BET_SUM => (
                 if sum == game.player_guess {
@@ -339,6 +381,108 @@ impl TrueRoll {
                 },
                 sum == game.player_guess,
             ),
+            BET_COIN => {
+                let side = seed_u32(&seed, 8) & 1;
+                roll = side;
+                roll_two = 0;
+                if side == game.player_guess {
+                    (
+                        game.bet_amount.checked_mul(2).ok_or(DiceError::Overflow)?,
+                        true,
+                    )
+                } else {
+                    (0, false)
+                }
+            }
+            BET_WAR => {
+                let player_card = (seed_u32(&seed, 8) % 13) + 1;
+                let house_card = (seed_u32(&seed, 12) % 13) + 1;
+                roll = player_card;
+                roll_two = house_card;
+                if player_card == house_card {
+                    is_push = true;
+                    (game.bet_amount, false)
+                } else {
+                    let player_wins = (game.player_guess == 1 && player_card > house_card)
+                        || (game.player_guess == 0 && player_card < house_card);
+                    if player_wins {
+                        (
+                            game.bet_amount.checked_mul(2).ok_or(DiceError::Overflow)?,
+                            true,
+                        )
+                    } else {
+                        (0, false)
+                    }
+                }
+            }
+            BET_RPS => {
+                let house_move = seed_u32(&seed, 8) % 3;
+                roll = game.player_guess;
+                roll_two = house_move;
+                if house_move == game.player_guess {
+                    is_push = true;
+                    (game.bet_amount, false)
+                } else if (game.player_guess + 2) % 3 == house_move {
+                    (checked_mul_div(game.bet_amount, 29, 10)?, true)
+                } else {
+                    (0, false)
+                }
+            }
+            BET_PLINKO => {
+                let bin = (seed_u32(&seed, 8) & 0xff).count_ones();
+                roll = bin;
+                roll_two = 0;
+                let mult_tenths = plinko_tenths(bin);
+                let amount = checked_mul_div(game.bet_amount, mult_tenths, 10)?;
+                (amount, amount > 0)
+            }
+            BET_WHEEL => {
+                let segment = seed_u32(&seed, 8) % 12;
+                roll = segment;
+                roll_two = 0;
+                let mult_tenths = wheel_tenths(segment);
+                let amount = checked_mul_div(game.bet_amount, mult_tenths, 10)?;
+                (amount, amount > 0)
+            }
+            BET_CRASH => {
+                let u = seed_u32(&seed, 8) as u64;
+                let denom = (u32::MAX as u64 + 1) - u; // 1..=2^32
+                let raw = 97u64 * (1u64 << 32) / denom;
+                let crash_x100 = raw.clamp(100, 100_000) as u32;
+                roll = game.player_guess;
+                roll_two = crash_x100;
+                let target_x100 = (game.player_guess as u64) * 10;
+                if crash_x100 as u64 >= target_x100 {
+                    (
+                        checked_mul_div(game.bet_amount, game.player_guess as i128, 10)?,
+                        true,
+                    )
+                } else {
+                    (0, false)
+                }
+            }
+            BET_MINES => {
+                let mask = mine_mask(&seed);
+                let (t0, t1, t2) = mine_picks(game.player_guess);
+                let hits = count_mines(mask, t0) + count_mines(mask, t1) + count_mines(mask, t2);
+                roll = mask;
+                roll_two = 3 - hits;
+                if hits == 0 {
+                    (checked_mul_div(game.bet_amount, 19, 10)?, true)
+                } else {
+                    (0, false)
+                }
+            }
+            BET_LOTTO => {
+                let draw = seed_u32(&seed, 8) % 100;
+                roll = draw;
+                roll_two = 0;
+                if draw == game.player_guess {
+                    (checked_mul_div(game.bet_amount, 90, 1)?, true)
+                } else {
+                    (0, false)
+                }
+            }
             _ => return Err(DiceError::InvalidBetType),
         };
 
@@ -364,7 +508,7 @@ impl TrueRoll {
                         .set(&DataKey::Streak(game.player.clone()), &next);
                 }
             }
-        } else {
+        } else if !is_push && payout == 0 {
             if game.bet_type == BET_EXACT {
                 env.storage()
                     .instance()
@@ -553,6 +697,84 @@ fn sum_multiplier(guess: u32) -> i128 {
         5 | 9 => 8,
         6 | 8 => 6,
         7 => 5,
+        _ => 0,
+    }
+}
+
+/// 32-byte XOR of the player and house secrets, used by the arcade games.
+fn xor_bytes(a: &BytesN<32>, b: &BytesN<32>) -> [u8; 32] {
+    let x = a.to_array();
+    let y = b.to_array();
+    let mut out = [0u8; 32];
+    for i in 0..32 {
+        out[i] = x[i] ^ y[i];
+    }
+    out
+}
+
+fn seed_u32(seed: &[u8; 32], offset: usize) -> u32 {
+    u32::from_be_bytes([
+        seed[offset],
+        seed[offset + 1],
+        seed[offset + 2],
+        seed[offset + 3],
+    ])
+}
+
+fn mine_picks(packed: u32) -> (u32, u32, u32) {
+    (packed & 31, (packed >> 5) & 31, (packed >> 10) & 31)
+}
+
+fn valid_mine_picks(packed: u32) -> bool {
+    if packed >> 15 != 0 {
+        return false;
+    }
+    let (a, b, c) = mine_picks(packed);
+    a < 25 && b < 25 && c < 25 && a != b && a != c && b != c
+}
+
+fn count_mines(mask: u32, tile: u32) -> u32 {
+    (mask >> tile) & 1
+}
+
+/// Five distinct mine tiles from the seed, linear probing on collisions.
+fn mine_mask(seed: &[u8; 32]) -> u32 {
+    let mut mask = 0u32;
+    let mut placed = 0u32;
+    let mut attempt = 0usize;
+    while placed < 5 {
+        let raw = seed_u32(seed, 8 + (attempt % 6) * 4) % 25;
+        let mut tile = raw;
+        while (mask >> tile) & 1 == 1 {
+            tile = (tile + 1) % 25;
+        }
+        mask |= 1 << tile;
+        placed += 1;
+        attempt += 1;
+    }
+    mask
+}
+
+/// Plinko multipliers in tenths for bins 0..=8 (roughly 99% RTP).
+fn plinko_tenths(bin: u32) -> i128 {
+    match bin {
+        0 | 8 => 130,
+        1 | 7 => 30,
+        2 | 6 => 13,
+        3 | 5 => 7,
+        _ => 4,
+    }
+}
+
+/// Lucky Wheel multipliers in tenths for 12 segments (roughly 99% RTP).
+fn wheel_tenths(segment: u32) -> i128 {
+    match segment {
+        1 => 15,
+        3 => 20,
+        4 => 12,
+        6 => 30,
+        8 => 12,
+        10 => 30,
         _ => 0,
     }
 }

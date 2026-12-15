@@ -5,11 +5,74 @@ export const REFUND_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** Game modes. betType matches the contract; payout is a multiple of the bet. */
 export const MODES = {
-  exact: { id: 0, label: "Exact", hint: "Guess the exact roll (1–6)" },
-  low: { id: 1, label: "Low 1–3", hint: "Win if the die rolls 1, 2 or 3" },
-  high: { id: 2, label: "High 4–6", hint: "Win if the die rolls 4, 5 or 6" },
-  sum: { id: 3, label: "2 Dice Sum", hint: "Bet on the sum of two dice (2–12)" },
+  exact: { id: 0, label: "Exact", hint: "Guess the exact roll (1–6)", group: "dice" },
+  low: { id: 1, label: "Low 1–3", hint: "Win if the die rolls 1, 2 or 3", group: "dice" },
+  high: {
+    id: 2,
+    label: "High 4–6",
+    hint: "Win if the die rolls 4, 5 or 6",
+    group: "dice",
+  },
+  sum: {
+    id: 3,
+    label: "2 Dice Sum",
+    hint: "Bet on the sum of two dice (2–12)",
+    group: "dice",
+  },
+  coin: {
+    id: 4,
+    label: "Coin Flip",
+    hint: "Call the coin — double or nothing",
+    group: "arcade",
+  },
+  war: {
+    id: 5,
+    label: "Higher / Lower",
+    hint: "Will your card beat the house card? Ties push",
+    group: "arcade",
+  },
+  rps: {
+    id: 6,
+    label: "Rock Paper Scissors",
+    hint: "Pick your move — a win pays 2.9×, ties push",
+    group: "arcade",
+  },
+  plinko: {
+    id: 7,
+    label: "Plinko",
+    hint: "Drop a ball through 8 pegs — up to 13×",
+    group: "arcade",
+  },
+  wheel: {
+    id: 8,
+    label: "Lucky Wheel",
+    hint: "Spin the 12-segment wheel — up to 3×",
+    group: "arcade",
+  },
+  crash: {
+    id: 9,
+    label: "Crash",
+    hint: "Pick a cash-out target; win if the rocket survives",
+    group: "arcade",
+  },
+  mines: {
+    id: 10,
+    label: "Mines",
+    hint: "Pick 3 safe tiles on the 5×5 board — pays 1.9×",
+    group: "arcade",
+  },
+  lotto: {
+    id: 11,
+    label: "Lucky 100",
+    hint: "Pick a number from 0 to 99 — pays 90×",
+    group: "arcade",
+  },
 };
+
+export const MODE_KEYS = Object.keys(MODES);
+export const BET_TYPE_MODES = Object.fromEntries(
+  Object.entries(MODES).map(([key, value]) => [value.id, key]),
+);
 
 export const SUM_MULTIPLIERS = {
   2: 34,
@@ -25,11 +88,110 @@ export const SUM_MULTIPLIERS = {
   12: 34,
 };
 
-/** Payout multiple for a mode and optional guess (exact die or sum). */
+export const PLINKO_MULTIPLIERS = [13, 3, 1.3, 0.7, 0.4, 0.7, 1.3, 3, 13];
+export const WHEEL_MULTIPLIERS = [0, 1.5, 0, 2, 1.2, 0, 3, 0, 1.2, 0, 3, 0];
+export const COIN_SIDES = ["Heads", "Tails"];
+export const WAR_SIDES = ["Lower", "Higher"];
+export const RPS_MOVES = ["Rock", "Paper", "Scissors"];
+export const CRASH_TARGETS = [
+  { value: 15, multiplier: 1.5 },
+  { value: 20, multiplier: 2 },
+  { value: 30, multiplier: 3 },
+  { value: 50, multiplier: 5 },
+  { value: 100, multiplier: 10 },
+];
+
+/** Pack three tile indices (0–24) into the contract's u32 guess. */
+export function packMinePicks(tiles) {
+  return (tiles[0] ?? 0) | ((tiles[1] ?? 0) << 5) | ((tiles[2] ?? 0) << 10);
+}
+
+/** Payout multiple for a mode and optional guess. */
 export function payoutMultiplier(mode, guess) {
-  if (mode === "low" || mode === "high") return 1.9;
-  if (mode === "sum") return SUM_MULTIPLIERS[guess] ?? 0;
-  return PAYOUT_MULTIPLIER;
+  switch (mode) {
+    case "low":
+    case "high":
+    case "mines":
+      return 1.9;
+    case "sum":
+      return SUM_MULTIPLIERS[guess] ?? 0;
+    case "coin":
+    case "war":
+      return 2;
+    case "rps":
+      return 2.9;
+    case "plinko":
+      return 13;
+    case "wheel":
+      return 3;
+    case "crash":
+      return Number(guess) > 0 ? Number(guess) / 10 : 0;
+    case "lotto":
+      return 90;
+    default:
+      return PAYOUT_MULTIPLIER;
+  }
+}
+
+/** Whether the top payout is only a cap (Plinko, Wheel). */
+export const isUpToMode = (mode) => mode === "plinko" || mode === "wheel";
+
+/** Human-readable outcome for a settled game, shared by the screen reader and share card. */
+export function describeOutcome(game) {
+  if (!game) return "";
+  const rollTwo = game.rollTwo ?? 0;
+  switch (game.betType) {
+    case 0:
+      return `The die rolled ${game.roll}`;
+    case 1:
+      return `The die rolled ${game.roll} (Low 1–3)`;
+    case 2:
+      return `The die rolled ${game.roll} (High 4–6)`;
+    case 3:
+      return `The dice rolled ${game.roll} and ${rollTwo} (sum ${game.roll + rollTwo})`;
+    case 4:
+      return `The coin landed ${COIN_SIDES[game.roll] ?? "?"}`;
+    case 5:
+      return `Your card ${game.roll} vs house card ${rollTwo}`;
+    case 6:
+      return `You played ${RPS_MOVES[game.roll] ?? "?"}, house played ${RPS_MOVES[rollTwo] ?? "?"}`;
+    case 7:
+      return `The ball landed in bin ${game.roll} (${PLINKO_MULTIPLIERS[game.roll] ?? 0}×)`;
+    case 8:
+      return `The wheel stopped on segment ${game.roll} (${WHEEL_MULTIPLIERS[game.roll] ?? 0}×)`;
+    case 9:
+      return `Crash point was ${(rollTwo / 100).toFixed(2)}× (your target ${(game.playerGuess / 10).toFixed(1)}×)`;
+    case 10: {
+      const mask = game.roll;
+      const mines = Array.from({ length: 25 }, (_, i) => i).filter(
+        (i) => (mask >> i) & 1,
+      );
+      return `You hit ${rollTwo} of 3 picks; mines were at tiles ${mines.map((i) => i + 1).join(", ")}`;
+    }
+    case 11:
+      return `The lucky number drawn was ${game.roll}`;
+    default:
+      return `The die rolled ${game.roll}`;
+  }
+}
+
+/** Text announced by screen readers when a game changes state. */
+export function describeGame(game) {
+  if (!game) return "";
+
+  if (game.status === "Settled") {
+    const result =
+      game.payout > 0 ? `You won ${game.payout / 10_000_000} XLM` : "You lost";
+    return `Game ${game.id} settled. ${describeOutcome(game)}. ${result}.`;
+  }
+  if (game.status === "Refunded") {
+    return `Game ${game.id} was refunded.`;
+  }
+  if (game.status === "WaitingForHouseReveal") {
+    return `Game ${game.id} placed. Waiting for the house reveal.`;
+  }
+
+  return "";
 }
 
 /**
@@ -64,27 +226,4 @@ export function formatRefundWait(ms) {
   const minutes = Math.ceil(ms / 60_000);
   const hours = Math.floor(minutes / 60);
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
-}
-
-/** Text announced by screen readers when a game changes state. */
-export function describeGame(game) {
-  if (!game) return "";
-
-  if (game.status === "Settled") {
-    const result =
-      game.payout > 0 ? `You won ${game.payout / 10_000_000} XLM` : "You lost";
-    const rollText =
-      game.betType === 3
-        ? `The dice rolled ${game.roll} and ${game.rollTwo ?? 0} (sum ${game.roll + (game.rollTwo ?? 0)})`
-        : `The die rolled ${game.roll}`;
-    return `Game ${game.id} settled. ${rollText}. ${result}.`;
-  }
-  if (game.status === "Refunded") {
-    return `Game ${game.id} was refunded.`;
-  }
-  if (game.status === "WaitingForHouseReveal") {
-    return `Game ${game.id} placed. Waiting for the house reveal.`;
-  }
-
-  return "";
 }

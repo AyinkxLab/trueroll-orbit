@@ -26,6 +26,83 @@ const agentConfigFromEnv = (env = process.env) => ({
   ttlMs: 86_400_000,
 });
 
+const AGENT_BET_TYPES = {
+  exact: 0,
+  low: 1,
+  high: 2,
+  sum: 3,
+  coin: 4,
+  war: 5,
+  rps: 6,
+  plinko: 7,
+  wheel: 8,
+  crash: 9,
+  mines: 10,
+  lotto: 11,
+};
+
+/** Validate the mode and guess pair the same way the contract does. */
+function parseAgentGuess(mode, rawGuess) {
+  const betType = AGENT_BET_TYPES[mode];
+  if (betType === undefined) {
+    return {
+      error: `mode must be one of ${Object.keys(AGENT_BET_TYPES).join(", ")}`,
+    };
+  }
+  if (mode === "low" || mode === "high" || mode === "plinko" || mode === "wheel") {
+    return { betType, guess: 0 };
+  }
+  if (!/^\d+$/.test(String(rawGuess))) {
+    return { error: "guess must be a non-negative integer" };
+  }
+  const guess = Number(rawGuess);
+  const inRange = (min, max) => Number.isSafeInteger(guess) && guess >= min && guess <= max;
+  switch (mode) {
+    case "exact":
+      return inRange(1, 6)
+        ? { betType, guess }
+        : { error: "guess must be an integer from 1 to 6" };
+    case "sum":
+      return inRange(2, 12)
+        ? { betType, guess }
+        : { error: "sum guess must be an integer from 2 to 12" };
+    case "coin":
+      return inRange(0, 1)
+        ? { betType, guess }
+        : { error: "coin guess must be 0 (heads) or 1 (tails)" };
+    case "war":
+      return inRange(0, 1)
+        ? { betType, guess }
+        : { error: "war guess must be 0 (lower) or 1 (higher)" };
+    case "rps":
+      return inRange(0, 2)
+        ? { betType, guess }
+        : { error: "rps guess must be 0 (rock), 1 (paper) or 2 (scissors)" };
+    case "crash":
+      return inRange(11, 100)
+        ? { betType, guess }
+        : { error: "crash guess must be a target multiplier in tenths from 11 to 100" };
+    case "mines": {
+      const tiles = [guess & 31, (guess >> 5) & 31, (guess >> 10) & 31];
+      const valid =
+        Number.isSafeInteger(guess) &&
+        guess >= 0 &&
+        guess <= 0x7fff &&
+        tiles.every((t) => t < 25) &&
+        new Set(tiles).size === 3;
+      return valid
+        ? { betType, guess }
+        : { error: "mines guess must pack three distinct tiles (0-24) in 5-bit fields" };
+    }
+    case "lotto":
+      return inRange(0, 99)
+        ? { betType, guess }
+        : { error: "lotto guess must be an integer from 0 to 99" };
+    default:
+      return { error: "unsupported mode" };
+  }
+}
+
 function createAgentRouter({
   contractService,
   ticketStore,
@@ -68,20 +145,15 @@ function createAgentRouter({
 
   const issueRound = async (req, res) => {
     const { player, guess, wager, mode = "exact" } = req.query;
-    const betTypes = { exact: 0, low: 1, high: 2, sum: 3 };
-    const betType = betTypes[String(mode)];
-    if (betType === undefined) {
-      return res.status(400).json({ error: "mode must be exact, low, high or sum" });
-    }
     if (!player || !StrKey.isValidEd25519PublicKey(String(player))) {
       return res.status(400).json({ error: "player must be a valid Stellar address" });
     }
-    if (betType === 0 && !/^[1-6]$/.test(String(guess))) {
-      return res.status(400).json({ error: "guess must be an integer from 1 to 6" });
+    const parsed = parseAgentGuess(String(mode), guess);
+    if (parsed.error) {
+      return res.status(400).json({ error: parsed.error });
     }
-    if (betType === 3 && (!/^\d+$/.test(String(guess)) || Number(guess) < 2 || Number(guess) > 12)) {
-      return res.status(400).json({ error: "sum guess must be an integer from 2 to 12" });
-    }
+    const betType = parsed.betType;
+    const guessValue = parsed.guess;
     if (!/^\d+$/.test(String(wager))) {
       return res.status(400).json({ error: "wager must be a positive integer amount of stroops" });
     }
@@ -116,7 +188,7 @@ function createAgentRouter({
       placeBetXdr = await buildPlaceBet({
         contractService,
         player,
-        guess: betType === 1 || betType === 2 ? 0 : Number(guess),
+        guess: guessValue,
         betType,
         wagerStroops,
         commitHex: commit,
@@ -134,7 +206,7 @@ function createAgentRouter({
       player,
       mode: String(mode),
       betType,
-      guess: betType === 1 || betType === 2 ? 0 : Number(guess),
+      guess: guessValue,
       wager: wagerStroops,
       secret,
       commit,

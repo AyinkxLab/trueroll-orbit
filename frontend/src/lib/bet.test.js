@@ -99,3 +99,36 @@ describe("payoutMultiplier", () => {
     expect(payoutMultiplier("sum", 12)).toBe(34);
   });
 });
+
+import { packMinePicks, describeOutcome, PLINKO_MULTIPLIERS } from "./bet";
+describe("arcade modes", () => {
+  it("computes payouts for every arcade mode", () => {
+    expect(payoutMultiplier("coin")).toBe(2);
+    expect(payoutMultiplier("war")).toBe(2);
+    expect(payoutMultiplier("rps")).toBe(2.9);
+    expect(payoutMultiplier("plinko")).toBe(13);
+    expect(payoutMultiplier("wheel")).toBe(3);
+    expect(payoutMultiplier("crash", 25)).toBe(2.5);
+    expect(payoutMultiplier("mines")).toBe(1.9);
+    expect(payoutMultiplier("lotto")).toBe(90);
+  });
+
+  it("packs three mine tiles into a single u32", () => {
+    expect(packMinePicks([0, 0, 0])).toBe(0);
+    expect(packMinePicks([1, 2, 3])).toBe(1 | (2 << 5) | (3 << 10));
+    expect(packMinePicks([24, 12, 7])).toBe(24 | (12 << 5) | (7 << 10));
+  });
+
+  it("describes arcade outcomes", () => {
+    expect(describeOutcome({ betType: 4, roll: 1, rollTwo: 0 })).toMatch(/Tails/);
+    expect(describeOutcome({ betType: 7, roll: 0, rollTwo: 0 })).toMatch(
+      `${PLINKO_MULTIPLIERS[0]}×`,
+    );
+    expect(
+      describeOutcome({ betType: 9, roll: 20, rollTwo: 250, playerGuess: 20 }),
+    ).toMatch(/2\.50×/);
+    expect(
+      describeOutcome({ betType: 10, roll: 1 << 5, rollTwo: 2, playerGuess: 0 }),
+    ).toMatch(/mine/i);
+  });
+});

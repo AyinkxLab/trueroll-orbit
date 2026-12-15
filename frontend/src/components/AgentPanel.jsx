@@ -68,7 +68,8 @@ const AgentPanel = ({ apiUrl = API_URL, pollMs = 5000 }) => {
           Autonomous agents can buy a round ticket with testnet USDC over HTTP 402. The
           server returns a commit and a prepared <code>place_bet</code> transaction; the
           agent signs and submits both bets with its own key, so the server never holds
-          player funds or keys.
+          player funds or keys. Every game mode is available to agents: dice, coin flip,
+          higher/lower, rock-paper-scissors, plinko, wheel, crash, mines and Lucky 100.
         </p>
 
         {info && (

@@ -19,10 +19,20 @@ import { signTransaction } from "@stellar/freighter-api";
 import WalletButton from "./components/WalletButton";
 import AgentPanel from "./components/AgentPanel";
 import DiceRoller from "./components/DiceRoller";
+import ArcadeStage from "./components/ArcadeStage";
 import {
+  BET_TYPE_MODES,
+  COIN_SIDES,
+  CRASH_TARGETS,
   MODES,
+  MODE_KEYS,
+  RPS_MOVES,
+  WAR_SIDES,
   describeGame,
+  describeOutcome,
   formatRefundWait,
+  isUpToMode,
+  packMinePicks,
   payoutMultiplier,
   refundStatus,
   validateBetAmount,
@@ -48,7 +58,19 @@ const HISTORY_KEY = "trueroll:games";
 const EXPLORER = "https://stellar.expert/explorer/testnet/contract/";
 const DICE = [1, 2, 3, 4, 5, 6];
 const SUMS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const MODE_KEYS = ["exact", "low", "high", "sum"];
+const DICE_MODE_KEYS = MODE_KEYS.filter((key) => MODES[key].group === "dice");
+const ARCADE_MODE_KEYS = MODE_KEYS.filter((key) => MODES[key].group === "arcade");
+const NO_GUESS_MODES = ["low", "high", "plinko", "wheel"];
+const FEED_ICONS = {
+  4: "🪙",
+  5: "🃏",
+  6: "✌️",
+  7: "🟡",
+  8: "🎡",
+  9: "🚀",
+  10: "💣",
+  11: "🎱",
+};
 
 const readHistory = () => {
   try {
@@ -67,10 +89,38 @@ const formatXlm = (raw) => {
 };
 
 const modeLabel = (item) => {
-  if (item.betType === 1) return "LOW 1–3";
-  if (item.betType === 2) return "HIGH 4–6";
-  if (item.betType === 3) return `SUM ${item.playerGuess}`;
-  return `GUESS ${item.playerGuess}`;
+  const key = BET_TYPE_MODES[item.betType ?? 0] ?? "exact";
+  if (key === "exact") return `GUESS ${item.playerGuess}`;
+  if (key === "sum") return `SUM ${item.playerGuess}`;
+  if (key === "coin") return `COIN ${COIN_SIDES[item.playerGuess] ?? ""}`;
+  if (key === "war") return `WAR ${WAR_SIDES[item.playerGuess] ?? ""}`;
+  if (key === "rps") return `RPS ${RPS_MOVES[item.playerGuess] ?? ""}`;
+  if (key === "crash") return `CRASH ${(item.playerGuess / 10).toFixed(1)}×`;
+  if (key === "lotto") return `LOTTO ${item.playerGuess}`;
+  return (MODES[key]?.label ?? "GAME").toUpperCase();
+};
+
+const selectionPrompt = (mode, mineCount) => {
+  switch (mode) {
+    case "sum":
+      return "↓ Pick a sum from 2 to 12 to continue";
+    case "exact":
+      return "↓ Select a number below to continue";
+    case "coin":
+      return "↓ Call Heads or Tails to continue";
+    case "war":
+      return "↓ Pick Higher or Lower to continue";
+    case "rps":
+      return "↓ Pick Rock, Paper or Scissors to continue";
+    case "crash":
+      return "↓ Pick a cash-out target to continue";
+    case "mines":
+      return `↓ Pick 3 tiles (${mineCount}/3 selected)`;
+    case "lotto":
+      return "↓ Pick a number from 0 to 99 to continue";
+    default:
+      return "";
+  }
 };
 
 const App = () => {
@@ -78,6 +128,7 @@ const App = () => {
   const [betAmount, setBetAmount] = useState(25);
   const [mode, setMode] = useState("exact");
   const [guess, setGuess] = useState(null);
+  const [minePicks, setMinePicks] = useState([]);
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState("");
   const [game, setGame] = useState(null);
@@ -242,11 +293,27 @@ const App = () => {
     if (isRolling || isAuto) return;
     setMode(next);
     setGuess(null);
+    setMinePicks([]);
     setError("");
   };
 
-  const selectionValid = mode === "low" || mode === "high" ? true : Boolean(guess);
-  const effectiveGuess = mode === "sum" ? guess : mode === "exact" ? guess : 0;
+  const toggleMinePick = (tile) => {
+    if (isRolling || isAuto) return;
+    setError("");
+    setMinePicks((prev) => {
+      if (prev.includes(tile)) return prev.filter((item) => item !== tile);
+      return prev.length < 3 ? [...prev, tile] : prev;
+    });
+  };
+
+  const selectionValid =
+    NO_GUESS_MODES.includes(mode) ||
+    (mode === "mines" ? minePicks.length === 3 : guess !== null);
+  const effectiveGuess = (() => {
+    if (NO_GUESS_MODES.includes(mode)) return 0;
+    if (mode === "mines") return packMinePicks(minePicks);
+    return guess ?? 0;
+  })();
   const multiplier = payoutMultiplier(mode, effectiveGuess);
   const potential = betAmount * multiplier;
 
@@ -259,7 +326,7 @@ const App = () => {
     const gameId = await placeBet({
       address,
       amountStroops: toStroops(betAmount),
-      guess: mode === "low" || mode === "high" ? 0 : guess,
+      guess: effectiveGuess,
       betType: MODES[mode].id,
       commit,
       signTransaction: signWithNetworkCheck,
@@ -395,10 +462,16 @@ const App = () => {
           roll: game.roll,
           rollTwo: game.rollTwo ?? 0,
           betType: game.betType ?? 0,
+          playerGuess: game.playerGuess ?? 0,
           won: game.payout > 0,
           payout: fromStroops(game.payout),
         }
       : null;
+  const stageMode = result ? (BET_TYPE_MODES[result.betType] ?? "exact") : mode;
+  const isDiceStage = MODES[stageMode]?.group === "dice";
+  const stageRolling =
+    isRolling ||
+    (game?.status === "WaitingForHouseReveal" && phase === "waiting" && !result);
 
   const stats = settled.reduce(
     (total, item) => {
@@ -438,11 +511,9 @@ const App = () => {
   );
 
   const shareText = result
-    ? `🎲 TrueRoll on Stellar testnet — Game #${result.id}: ${
-        result.betType === 3
-          ? `rolled ${result.roll} + ${result.rollTwo} = ${result.roll + result.rollTwo}`
-          : `rolled a ${result.roll}`
-      }. ${result.won ? `Won ${formatXlm(result.payout)} XLM!` : "Trying again."} Play: https://ayinkxlab.github.io/trueroll-orbit/`
+    ? `🎲 TrueRoll on Stellar testnet — Game #${result.id}: ${describeOutcome(result)}. ${
+        result.won ? `Won ${formatXlm(result.payout)} XLM!` : "Trying again."
+      } Play: https://ayinkxlab.github.io/trueroll-orbit/`
     : "";
 
   const handleShare = async () => {
@@ -457,6 +528,42 @@ const App = () => {
     } catch {
       /* clipboard unavailable */
     }
+  };
+
+  const optionRow = (activeMode, target, options) => {
+    if (activeMode !== target) return null;
+    return (
+      <div
+        className="flex flex-wrap justify-center gap-3 mb-10"
+        role="radiogroup"
+        aria-label={`Pick a ${target} option`}
+      >
+        {options.map(({ label, value }) => {
+          const active = guess === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              aria-label={label}
+              disabled={isRolling || isAuto}
+              onClick={() => {
+                setGuess(value);
+                setError("");
+              }}
+              className={`min-w-[92px] px-4 py-3 rounded-xl border text-sm font-black transition-all focus-visible ${
+                active
+                  ? "bg-white text-black border-white"
+                  : "bg-white/5 border-white/10 text-white/80 hover:border-white/30"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
@@ -535,11 +642,9 @@ const App = () => {
                 <p className="text-muted text-base md:text-lg font-medium">
                   {MODES[mode].hint}
                 </p>
-                {!selectionValid && (
+                {!selectionValid && selectionPrompt(mode, minePicks.length) && (
                   <p className="text-secondary text-sm font-medium mt-2 animate-pulse">
-                    {mode === "sum"
-                      ? "↓ Pick a sum from 2 to 12 to continue"
-                      : "↓ Select a number below to continue"}
+                    {selectionPrompt(mode, minePicks.length)}
                   </p>
                 )}
               </div>
@@ -554,37 +659,69 @@ const App = () => {
             </div>
 
             {/* Game mode tabs */}
-            <div className="w-full max-w-2xl grid grid-cols-2 sm:grid-cols-4 gap-2 mb-10">
-              {MODE_KEYS.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={mode === key}
-                  disabled={isRolling || isAuto}
-                  onClick={() => chooseMode(key)}
-                  className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
-                    mode === key
-                      ? "bg-white text-black border-white"
-                      : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
-                  }`}
-                >
-                  {MODES[key].label}
-                </button>
-              ))}
+            <div className="w-full max-w-4xl space-y-2 mb-10">
+              <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted">
+                Dice
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {DICE_MODE_KEYS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={mode === key}
+                    disabled={isRolling || isAuto}
+                    onClick={() => chooseMode(key)}
+                    className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
+                      mode === key
+                        ? "bg-white text-black border-white"
+                        : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
+                    }`}
+                  >
+                    {MODES[key].label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted pt-2">
+                Arcade
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {ARCADE_MODE_KEYS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={mode === key}
+                    disabled={isRolling || isAuto}
+                    onClick={() => chooseMode(key)}
+                    className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
+                      mode === key
+                        ? "bg-secondary text-black border-secondary"
+                        : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
+                    }`}
+                  >
+                    {MODES[key].label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Real dice stage */}
-            <div className="relative mb-16 flex items-center justify-center">
-              <DiceRoller
-                rolling={isRolling || (waitingForHouse && phase === "waiting" && !result)}
-                roll={result?.roll ?? 0}
-                rollTwo={
-                  mode === "sum" || result?.betType === 3 ? (result?.rollTwo ?? 0) : 0
-                }
-                isSum={mode === "sum" || result?.betType === 3}
-                won={Boolean(result?.won)}
-                settled={Boolean(result)}
-              />
+            {/* Result stage */}
+            <div className="relative mb-16 flex items-center justify-center w-full">
+              {isDiceStage ? (
+                <DiceRoller
+                  rolling={stageRolling}
+                  roll={result?.roll ?? 0}
+                  rollTwo={
+                    stageMode === "sum" || result?.betType === 3
+                      ? (result?.rollTwo ?? 0)
+                      : 0
+                  }
+                  isSum={stageMode === "sum" || result?.betType === 3}
+                  won={Boolean(result?.won)}
+                  settled={Boolean(result)}
+                />
+              ) : (
+                <ArcadeStage mode={stageMode} rolling={stageRolling} result={result} />
+              )}
               {waitingForHouse && (
                 <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] font-black uppercase tracking-widest text-secondary animate-pulse">
                   House reveal pending…
@@ -683,6 +820,116 @@ const App = () => {
               </p>
             )}
 
+            {optionRow(
+              mode,
+              "coin",
+              COIN_SIDES.map((label, value) => ({ label, value })),
+            )}
+            {optionRow(
+              mode,
+              "war",
+              WAR_SIDES.map((label, value) => ({ label, value })),
+            )}
+            {optionRow(
+              mode,
+              "rps",
+              RPS_MOVES.map((label, value) => ({
+                label: `${["✊", "✋", "✌️"][value]} ${label}`,
+                value,
+              })),
+            )}
+            {optionRow(
+              mode,
+              "crash",
+              CRASH_TARGETS.map(({ value, multiplier }) => ({
+                label: `${multiplier}×`,
+                value,
+              })),
+            )}
+
+            {(mode === "plinko" || mode === "wheel") && (
+              <p className="text-secondary text-sm font-medium mb-10 text-center">
+                {mode === "plinko"
+                  ? "No pick needed — place your bet and the ball drops through 8 pegs"
+                  : "No pick needed — place your bet and spin the 12-segment wheel"}{" "}
+                •{" "}
+                <span className="text-white font-bold">
+                  up to {payoutMultiplier(mode)}× payout
+                </span>
+              </p>
+            )}
+
+            {mode === "mines" && (
+              <div className="w-full max-w-sm mb-10">
+                <div
+                  className="grid grid-cols-5 gap-2"
+                  role="group"
+                  aria-label="Pick 3 tiles"
+                >
+                  {Array.from({ length: 25 }, (_, tile) => {
+                    const picked = minePicks.includes(tile);
+                    const order = minePicks.indexOf(tile);
+                    return (
+                      <button
+                        key={tile}
+                        type="button"
+                        aria-label={`Tile ${tile + 1}`}
+                        aria-pressed={picked}
+                        disabled={isRolling || isAuto}
+                        onClick={() => toggleMinePick(tile)}
+                        className={`aspect-square rounded-xl border text-sm font-black transition-all focus-visible ${
+                          picked
+                            ? "bg-white text-black border-white"
+                            : "bg-white/5 border-white/10 text-white/70 hover:border-white/30"
+                        }`}
+                      >
+                        {picked ? `💎 ${order + 1}` : tile + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted mt-3">
+                  {minePicks.length}/3 tiles picked • 5 mines on the board
+                </p>
+              </div>
+            )}
+
+            {mode === "lotto" && (
+              <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
+                <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted">
+                  Your number
+                  <input
+                    type="number"
+                    min={0}
+                    max={99}
+                    value={guess ?? ""}
+                    disabled={isRolling || isAuto}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      if (raw === "") {
+                        setGuess(null);
+                        return;
+                      }
+                      const value = Number.parseInt(raw, 10);
+                      setGuess(
+                        Number.isNaN(value) ? null : Math.max(0, Math.min(99, value)),
+                      );
+                    }}
+                    aria-label="Lucky number from 0 to 99"
+                    className="w-24 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white font-black text-center focus-visible"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={isRolling || isAuto}
+                  onClick={() => setGuess(Math.floor(Math.random() * 100))}
+                  className="px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-white/5 border border-white/10 text-secondary hover:border-white/30"
+                >
+                  Random pick
+                </button>
+              </div>
+            )}
+
             {mode === "exact" && guess && (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
@@ -737,6 +984,7 @@ const App = () => {
                     <span className="text-sm font-bold text-muted">XLM</span>
                   </div>
                   <div className="text-[10px] text-secondary font-medium mt-1">
+                    {isUpToMode(mode) ? "up to " : ""}
                     {multiplier}x multiplier
                   </div>
                 </div>
@@ -984,7 +1232,7 @@ const App = () => {
                             {item.status === "Settled"
                               ? item.betType === 3
                                 ? sum
-                                : item.roll || "–"
+                                : (FEED_ICONS[item.betType] ?? item.roll ?? "–")
                               : "…"}
                           </div>
                           <div>

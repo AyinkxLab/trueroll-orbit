@@ -101,12 +101,19 @@ and `STELLAR_RPC_URL` repository variables.
 
 ## Game modes and play features
 
-- **Exact 1-6** (5x), **Low 1-3 / High 4-6** (1.9x) and **Two-dice Sum 2-12** (odds table, ~96% RTP).
-- Two provably fair dice per round derived from XOR of the committed player and house secrets.
+- **Dice:** **Exact 1-6** (5x), **Low 1-3 / High 4-6** (1.9x) and **Two-dice Sum 2-12** (odds table, ~96% RTP).
+- **Arcade:** **Coin Flip** (2x), **Higher / Lower** card war (2x, ties push), **Rock Paper Scissors** (2.9x, ties push),
+  **Plinko** (8 rows, bins 0.4x-13x), **Lucky Wheel** (12 segments, up to 3x), **Crash** (pick a 1.5x-10x cash-out target;
+  win if the crash point reaches it, 97% RTP), **Mines** (pick 3 safe tiles on a 5x5 board with 5 mines, 1.9x) and
+  **Lucky 100** (pick 0-99, pays 90x).
+- Every outcome is derived deterministically from XOR of the committed player and house secrets, so all games share the
+  same commit-reveal fairness model (no extra house trust, no oracle).
 - **Jackpot**: 2% of every losing bet goes into the pot; three exact wins in a row on the same player takes it (paid on-chain with the normal payout).
-- **Animated 3D dice**, synthesized sound effects, win confetti, share-result button.
+- **Animated 3D dice** (dice modes) and animated arcade result stages (coin, cards, plinko board, wheel, rocket, mines grid),
+  synthesized sound effects, win confetti, share-result button.
 - **Live players feed**, **top-players leaderboard** and **auto-roll** (run 2, 3 or 5 rounds with one click).
-- Agent Mode (x402) accepts `mode=exact|low|high|sum` on `GET /api/agent/round`.
+- Agent Mode (x402) accepts `mode=exact|low|high|sum|coin|war|rps|plinko|wheel|crash|mines|lotto` on
+  `GET /api/agent/round`.
 ## Full Orbit changes (built 2026-12-15 onward)
 
 Everything below is new work added for Stellar Hacks: Full Orbit on top of the imported baseline.
@@ -144,7 +151,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Testnet deployment
 
-- Contract: `CDXZ6EO5VREAF5FCXXSO5B3PPOIC6LY3ASFSRAMRDHUIPARJU6OZM5L5` (testnet, fresh deployment
+- Contract: `CDSRPIEEJ6GKM3F4FAON24II3DYW25PJ6WZ43WVSGLKYEUYV4WFKAJDW` (testnet, fresh deployment
   funded with 5000 XLM; the house bot committed at `GAQRRAKBRBWH23QFE7ZZKWU4Z2MQVG4QZ7DWG44Q2VUCBS7ZQFYTWZRT`).
 - API: <https://trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
   `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`).

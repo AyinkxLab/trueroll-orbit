@@ -368,3 +368,226 @@ fn place_bet_rejects_unknown_bet_type() {
         )
         .is_err());
 }
+
+// ---------- Arcade modes ----------
+
+const ARCADE_BET: i128 = 10_000_000;
+
+fn play_arcade(
+    env: &Env,
+    client: &TrueRollClient,
+    house: &Address,
+    player: &Address,
+    bet_type: u32,
+    guess: u32,
+    ps: &BytesN<32>,
+    hs: &BytesN<32>,
+) -> Game {
+    client.house_commit(house, &hash(env, hs));
+    let id = client.place_bet(player, &ARCADE_BET, &bet_type, &guess, &hash(env, ps));
+    client.reveal_player(player, &id, ps);
+    client.reveal_house(house, &id, hs);
+    client.get_game(&id).unwrap()
+}
+
+#[test]
+fn coin_flip_pays_double_and_loses_cleanly() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let ps = secret(&env, 81u8);
+    let hs = secret(&env, 82u8);
+    let seed = xor_bytes(&ps, &hs);
+    let side = seed_u32(&seed, 8) & 1;
+    let win = play_arcade(&env, &client, &house, &player, BET_COIN, side, &ps, &hs);
+    assert_eq!(win.roll, side);
+    assert_eq!(win.payout, ARCADE_BET * 2);
+    let lose = play_arcade(&env, &client, &house, &player, BET_COIN, 1 - side, &ps, &hs);
+    assert_eq!(lose.payout, 0);
+}
+
+fn varied(env: &Env, b: u8) -> BytesN<32> {
+    let mut bytes = [0u8; 32];
+    for (i, slot) in bytes.iter_mut().enumerate() {
+        *slot = b.wrapping_add(i as u8).wrapping_mul(31);
+    }
+    BytesN::from_array(env, &bytes)
+}
+
+#[test]
+fn war_pays_double_and_pushes_ties() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let hs = varied(&env, 83u8);
+    let mut picked = None;
+    for b in 84u8..=200u8 {
+        let ps = varied(&env, b);
+        let seed = xor_bytes(&ps, &hs);
+        let pc = (seed_u32(&seed, 8) % 13) + 1;
+        let hc = (seed_u32(&seed, 12) % 13) + 1;
+        if pc != hc {
+            picked = Some((ps, pc, hc));
+            break;
+        }
+    }
+    let (ps, pc, hc) = picked.unwrap();
+    let guess = if pc > hc { 1 } else { 0 };
+    let win = play_arcade(&env, &client, &house, &player, BET_WAR, guess, &ps, &hs);
+    assert_eq!(win.roll, pc);
+    assert_eq!(win.roll_two, hc);
+    assert_eq!(win.payout, ARCADE_BET * 2);
+    // A tie returns the stake and does not feed the jackpot.
+    for b in 70u8..=200u8 {
+        let tie = varied(&env, b);
+        let seed = xor_bytes(&tie, &hs);
+        let pc = (seed_u32(&seed, 8) % 13) + 1;
+        let hc = (seed_u32(&seed, 12) % 13) + 1;
+        if pc == hc {
+            let before = client.get_jackpot();
+            let push = play_arcade(&env, &client, &house, &player, BET_WAR, 1, &tie, &hs);
+            assert_eq!(push.roll, push.roll_two);
+            assert_eq!(push.payout, ARCADE_BET);
+            assert_eq!(client.get_jackpot(), before);
+            break;
+        }
+    }
+}
+
+#[test]
+fn rps_pays_29_tenths_and_pushes_ties() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let ps = secret(&env, 85u8);
+    let hs = secret(&env, 86u8);
+    let seed = xor_bytes(&ps, &hs);
+    let house_move = seed_u32(&seed, 8) % 3;
+    let winning = (house_move + 1) % 3;
+    let win = play_arcade(&env, &client, &house, &player, BET_RPS, winning, &ps, &hs);
+    assert_eq!(win.roll, winning);
+    assert_eq!(win.roll_two, house_move);
+    assert_eq!(win.payout, 29_000_000);
+    let before = client.get_jackpot();
+    let push = play_arcade(
+        &env, &client, &house, &player, BET_RPS, house_move, &ps, &hs,
+    );
+    assert_eq!(push.payout, ARCADE_BET);
+    assert_eq!(client.get_jackpot(), before);
+}
+
+#[test]
+fn plinko_and_wheel_use_their_tables() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let ps = secret(&env, 87u8);
+    let hs = secret(&env, 88u8);
+    let seed = xor_bytes(&ps, &hs);
+    let bin = (seed_u32(&seed, 8) & 0xff).count_ones();
+    let plinko = play_arcade(&env, &client, &house, &player, BET_PLINKO, 0, &ps, &hs);
+    assert_eq!(plinko.roll, bin);
+    assert_eq!(plinko.payout, ARCADE_BET * plinko_tenths(bin) / 10);
+
+    let segment = seed_u32(&seed, 8) % 12;
+    let wheel = play_arcade(&env, &client, &house, &player, BET_WHEEL, 0, &ps, &hs);
+    assert_eq!(wheel.roll, segment);
+    assert_eq!(wheel.payout, ARCADE_BET * wheel_tenths(segment) / 10);
+}
+
+#[test]
+fn crash_compares_target_to_crash_point() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let ps = secret(&env, 89u8);
+    let hs = secret(&env, 90u8);
+    let seed = xor_bytes(&ps, &hs);
+    let u = seed_u32(&seed, 8) as u64;
+    let denom = (u32::MAX as u64 + 1) - u;
+    let crash = (97u64 * (1u64 << 32) / denom).clamp(100, 100_000) as u32;
+    let target = if crash >= 200 { 20u32 } else { 100u32 };
+    let game = play_arcade(&env, &client, &house, &player, BET_CRASH, target, &ps, &hs);
+    assert_eq!(game.roll_two, crash);
+    if crash >= target * 10 {
+        assert_eq!(game.payout, ARCADE_BET * target as i128 / 10);
+    } else {
+        assert_eq!(game.payout, 0);
+    }
+}
+
+#[test]
+fn mines_pay_19_tenths_for_three_safe_tiles() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let ps = secret(&env, 91u8);
+    let hs = secret(&env, 92u8);
+    let seed = xor_bytes(&ps, &hs);
+    let mask = mine_mask(&seed);
+    let mut safe = [0u32; 3];
+    let mut n = 0;
+    for t in 0..25u32 {
+        if (mask >> t) & 1 == 0 && n < 3 {
+            safe[n] = t;
+            n += 1;
+        }
+    }
+    let packed = safe[0] | (safe[1] << 5) | (safe[2] << 10);
+    let win = play_arcade(&env, &client, &house, &player, BET_MINES, packed, &ps, &hs);
+    assert_eq!(win.roll, mask);
+    assert_eq!(win.roll_two, 3);
+    assert_eq!(win.payout, 19_000_000);
+
+    let mine = mask.trailing_zeros();
+    let mut others = [0u32; 2];
+    let mut m = 0;
+    for t in 0..25u32 {
+        if t != mine && m < 2 {
+            others[m] = t;
+            m += 1;
+        }
+    }
+    let bad = mine | (others[0] << 5) | (others[1] << 10);
+    let lose = play_arcade(&env, &client, &house, &player, BET_MINES, bad, &ps, &hs);
+    assert_eq!(lose.payout, 0);
+}
+
+#[test]
+fn lotto_pays_90x_for_the_drawn_number() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    let ps = secret(&env, 93u8);
+    let hs = secret(&env, 94u8);
+    let seed = xor_bytes(&ps, &hs);
+    let draw = seed_u32(&seed, 8) % 100;
+    let win = play_arcade(&env, &client, &house, &player, BET_LOTTO, draw, &ps, &hs);
+    assert_eq!(win.roll, draw);
+    assert_eq!(win.payout, 900_000_000);
+    let wrong = (draw + 1) % 100;
+    let lose = play_arcade(&env, &client, &house, &player, BET_LOTTO, wrong, &ps, &hs);
+    assert_eq!(lose.payout, 0);
+}
+
+#[test]
+fn arcade_modes_validate_guesses() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    client.house_commit(&house, &hash(&env, &secret(&env, 95u8)));
+    let commit = hash(&env, &secret(&env, 96u8));
+    let bad = [
+        (BET_COIN, 2),
+        (BET_WAR, 2),
+        (BET_RPS, 3),
+        (BET_PLINKO, 1),
+        (BET_WHEEL, 1),
+        (BET_CRASH, 10),
+        (BET_CRASH, 101),
+        (BET_MINES, 1 << 10),
+        (BET_MINES, 24 | (25 << 5) | (1 << 10)),
+        (BET_MINES, 1 | (2 << 5) | (3 << 10) | (1 << 15)),
+        (BET_LOTTO, 100),
+    ];
+    for (bet_type, guess) in bad {
+        assert!(
+            client
+                .try_place_bet(&player, &ARCADE_BET, &bet_type, &guess, &commit)
+                .is_err(),
+            "bet_type {bet_type} guess {guess} should be rejected"
+        );
+    }
+}
