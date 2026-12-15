@@ -36,5 +36,8 @@
     "transformIgnorePatterns": [
       "/node_modules/(?!(uint8array-extras|@exodus/bytes|@noble|@scure)/)"
     ]
+  },
+  "overrides": {
+    "glob": "^14.0.6"
   }
 }
