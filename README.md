@@ -7,8 +7,9 @@ the roll after the bet is placed.
 | Part | What works |
 | --- | --- |
 | `contract/` | Escrow, house commit, both reveals, roll, 5x payout, 24h refund, events, TTL bumps, 13 tests |
-| `backend/` | Read-only Express API over Soroban RPC: health, house state, a game by id, stats, history |
-| `frontend/` | Real Freighter connect, `place_bet` and `reveal_player` calls, polling, refund button |
+| `backend/` | Express API over Soroban RPC: health, house state, a game by id, stats, history, plus paid x402 Agent Mode tickets; deploys to Cloudflare Workers |
+| `frontend/` | Real Freighter connect, `place_bet` and `reveal_player` calls, polling, refund button, Agent Mode panel |
+| `agent/` | Headless demo agent that pays the x402 round ticket and plays a full round on testnet |
 | `backend/scripts/house.mjs` | House bot that rotates its commitment and reveals games waiting on the house |
 
 The roll is only decided once the house reveals, so a player cannot see the outcome before committing.
@@ -51,10 +52,10 @@ every run and never reuses a revealed secret.
 
 ```
 contract/    Soroban contract (src/lib.rs, src/test.rs)
-backend/     Express API (src/app.js, src/services/contract.js, src/__tests__)
-frontend/    Vite app (src/App.jsx, src/lib/contract.js, src/components/WalletButton.jsx)
-scripts/     deploy-testnet.mjs
-backend/scripts/  house.mjs, the bot that settles games
+backend/     Express API (src/app.js, src/services/contract.js, src/agentRoutes.js, src/agentTickets.js, worker.mjs, wrangler.jsonc)
+backend/scripts/  house.mjs (settles games), deploy-testnet.mjs, smoke-testnet.mjs
+frontend/    Vite app (src/App.jsx, src/lib/contract.js, src/components/WalletButton.jsx, src/components/AgentPanel.jsx)
+agent/       x402 demo agent (agent.mjs, lib.mjs, README.md)
 ```
 
 ## Quick start
@@ -68,25 +69,81 @@ cargo build --target wasm32v1-none --release
 
 # deploy to testnet (prints the contract id and the house secret)
 cd ..
-node scripts/deploy-testnet.mjs
+node backend/scripts/deploy-testnet.mjs --fresh
 
-# backend
+# backend (local)
 cd backend
-cp .env.example .env      # CONTRACT_ID, STELLAR_RPC_URL, PORT
+cp .env.example .env      # CONTRACT_ID, STELLAR_RPC_URL, PORT, optional AGENT_X402_PAY_TO
 npm install
 npm test
 npm start                 # http://localhost:3001
 
+# backend (Cloudflare Workers, needs `npx wrangler login` once)
+npx wrangler kv namespace create AGENT_KV   # then paste the id into wrangler.jsonc
+npx wrangler deploy
+
 # frontend
 cd ../frontend
-cp .env.example .env      # VITE_CONTRACT_ID, VITE_SOROBAN_RPC_URL, VITE_NETWORK_PASSPHRASE
+cp .env.example .env      # VITE_CONTRACT_ID, VITE_SOROBAN_RPC_URL, VITE_NETWORK_PASSPHRASE, VITE_API_URL
 npm ci
 npm run dev               # http://localhost:5173
+
+# demo agent (testnet keypair with XLM + testnet USDC, see agent/README.md)
+cd ../agent
+npm install
+cp .env.example .env      # AGENT_SECRET
+npm start
 ```
 
 The live app is at <https://ayinkxlab.github.io/trueroll-orbit/>. The house bot runs every five
 minutes from GitHub Actions and needs the `HOUSE_SECRET` repository secret plus the `CONTRACT_ID`
 and `STELLAR_RPC_URL` repository variables.
+
+## Full Orbit changes (built 2026-12-15 onward)
+
+Everything below is new work added for Stellar Hacks: Full Orbit on top of the imported baseline.
+
+### Agent Mode: non-custodial x402 round tickets
+
+- `GET /api/agent/round?player=G...&guess=1..6&wager=<stroops>` is a paid endpoint returning HTTP
+  402 until the caller pays `$0.01` of testnet USDC (`stellar:testnet`, exact scheme, settled through
+  `https://www.x402.org/facilitator`). After settlement it returns a round ticket: a random player
+  secret, its sha256 commit, and a prepared unsigned `place_bet` transaction XDR. The agent signs and
+  submits `place_bet` and `reveal_player` with its own key; the server never holds player keys or funds.
+- Free endpoints: `GET /api/agent/info`, `GET /api/agent/rounds` (latest 50 ticket summaries, no
+  secrets), `GET /api/agent/round/:roundId` (ticket recovery while it is stored).
+- Tickets are stored in the `AGENT_KV` Cloudflare KV namespace with a 24 hour TTL
+  (`backend/src/agentTickets.js`), falling back to a capped in-memory Map when no KV binding is passed
+  (local development and tests). Tickets contain the player secret, so `GET /round/:id` returns it to
+  whoever knows the random UUID; the feed and frontend never include secrets.
+- Web UI: the "Agent Mode (x402)" panel at the bottom of the live app shows the price, network, fee
+  token, a copyable demo-agent command and recent agent rounds polled every 5 seconds.
+- Demo agent: `agent/agent.mjs` (`cd agent && npm install && AGENT_SECRET=S... npm start`). It uses
+  `@x402/fetch` + `@x402/stellar` to pay the 402 challenge, then signs both contract calls locally.
+  See `agent/README.md` for the testnet USDC faucet and trustline prerequisites.
+
+Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.env`):
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `AGENT_X402_PAY_TO` | unset | Worker secret / env: Stellar address receiving testnet USDC; endpoint returns 503 until set |
+| `X402_NETWORK` | `stellar:testnet` | Testnet only |
+| `X402_PRICE` | `$0.01` | Price per round ticket in testnet USDC |
+| `X402_TOKEN_CONTRACT` | testnet USDC `CBIELTK6...QDAMA` | SEP-41 asset used by the exact scheme |
+| `X402_FACILITATOR_URL` | `https://www.x402.org/facilitator` | Coinbase testnet facilitator |
+| `AGENT_MIN_WAGER_STROOPS` | `1000000` | Minimum round wager (1 XLM) |
+| `CONTRACT_ID` | - | Deployed TrueRoll contract the tickets target |
+
+### Testnet deployment
+
+- Contract: `CA47YZFENEYXVDPBSUKXVA2NBQPV6P3EWPRNKUQULDZ75FWDQ2UDXMEM` (testnet, fresh deployment
+  funded with 5000 XLM; the house bot committed at `GAQRRAKBRBWH23QFE7ZZKWU4Z2MQVG4QZ7DWG44Q2VUCBS7ZQFYTWZRT`).
+- API: <https://d67fb7f6-trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
+  `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`).
+  `/health`, `/api/house` (`acceptingBets: true`), `/api/agent/info` (`enabled: true`) and the unpaid
+  402 challenge are live; the deployed config lives in `backend/wrangler.jsonc`.
+- Live app: <https://ayinkxlab.github.io/trueroll-orbit/> with `VITE_API_URL` built from the
+  `API_URL` repository variable.
 
 ## Troubleshooting
 

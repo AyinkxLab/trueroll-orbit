@@ -1,4 +1,4 @@
-const DEFAULT_API_URL = "https://trueroll-orbit-api.olayinkaawal00.workers.dev";
+const DEFAULT_API_URL = "https://d67fb7f6-trueroll-orbit-api.olayinkaawal00.workers.dev";
 const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
 
 export function parseAgentConfig(env = process.env) {

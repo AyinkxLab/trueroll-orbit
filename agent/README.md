@@ -15,7 +15,7 @@ Testnet only. Nothing here is audited, real-money or financial advice.
    create the USDC trustline on the fund page).
 3. Testnet USDC on that account: https://faucet.circle.com (choose Stellar Testnet).
 4. A running Agent Mode API. The deployed Worker is used by default:
-   `https://trueroll-orbit-api.olayinkaawal00.workers.dev`. For local development use
+   `https://d67fb7f6-trueroll-orbit-api.olayinkaawal00.workers.dev`. For local development use
    `http://localhost:3001` with `AGENT_X402_PAY_TO` set in `backend/.env`.
 
 ## Run
