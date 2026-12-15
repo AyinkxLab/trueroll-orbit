@@ -142,6 +142,7 @@ async function main() {
               "place_bet",
               playerAddress.toScVal(),
               nativeToScVal(MIN_BET, { type: "i128" }),
+              u32(0),
               u32(GUESS),
               xdr.ScVal.scvBytes(hash(secret)),
             ),
