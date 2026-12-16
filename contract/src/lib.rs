@@ -1,4 +1,4 @@
-﻿#![no_std]
+#![no_std]
 // The generated token client takes MuxedAddress, so the reference is required.
 #![allow(clippy::needless_borrows_for_generic_args)]
 use soroban_sdk::{
@@ -195,7 +195,15 @@ impl TrueRoll {
         player_commit: BytesN<32>,
     ) -> Result<u64, DiceError> {
         let token = read_token(&env)?;
-        place_bet_inner(&env, player, bet_amount, bet_type, player_guess, player_commit, token)
+        place_bet_inner(
+            &env,
+            player,
+            bet_amount,
+            bet_type,
+            player_guess,
+            player_commit,
+            token,
+        )
     }
 
     /// Escrow a bet in the registered USDC token.
@@ -208,7 +216,15 @@ impl TrueRoll {
         player_commit: BytesN<32>,
     ) -> Result<u64, DiceError> {
         let token = read_usdc_token(&env)?;
-        place_bet_inner(&env, player, bet_amount, bet_type, player_guess, player_commit, token)
+        place_bet_inner(
+            &env,
+            player,
+            bet_amount,
+            bet_type,
+            player_guess,
+            player_commit,
+            token,
+        )
     }
 
     /// Place a bet and reveal the player secret in one call (one wallet signature).
