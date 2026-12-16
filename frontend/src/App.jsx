@@ -51,16 +51,13 @@ import { playLose, playRoll, playWin } from "./lib/sound";
 import {
   CONTRACT_ID,
   NETWORK_PASSPHRASE,
-  commitHash,
   fromStroops,
   getGame,
   getHouseCommit,
   getStreak,
-  placeBet,
   placeBetReveal,
   randomSecret,
   refund,
-  revealPlayer,
   toStroops,
 } from "./lib/contract";
 import { checkWalletNetwork } from "./lib/wallet-network";
