@@ -4,7 +4,7 @@
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  "triggers": { "crons": ["*/5 * * * *"] },
+  "triggers": { "crons": ["* * * * *"] },
   "alias": { "iconv-lite": "./stubs/iconv-lite.cjs" },
   "vars": {
     "STELLAR_NETWORK": "testnet",
