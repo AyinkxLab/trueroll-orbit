@@ -26,6 +26,7 @@ vi.mock("./lib/contract", () => ({
   getHouseCommit: mockGetHouseCommit,
   getStreak: vi.fn(async () => 0),
   placeBet: vi.fn(),
+  placeBetReveal: vi.fn(),
   randomSecret: vi.fn(),
   refund: vi.fn(),
   revealPlayer: vi.fn(),
@@ -144,7 +145,7 @@ describe("App dice picker", () => {
     localStorage.clear();
     mockGetGame.mockReset();
     contract.getHouseCommit.mockResolvedValue("commit");
-    contract.placeBet.mockReset().mockResolvedValue(1);
+    contract.placeBetReveal.mockReset().mockResolvedValue(1);
     contract.commitHash.mockReset().mockResolvedValue(new Uint8Array(32));
     contract.randomSecret.mockReset().mockReturnValue(new Uint8Array(32));
     freighter.requestAccess.mockReset().mockResolvedValue(ADDRESS);
@@ -204,7 +205,7 @@ describe("App dice picker", () => {
   });
 
   it("disables every radio while a roll is in flight", async () => {
-    contract.placeBet.mockImplementation(() => new Promise(() => {}));
+    contract.placeBetReveal.mockImplementation(() => new Promise(() => {}));
     const user = userEvent.setup();
     render(<App />);
 
@@ -230,7 +231,7 @@ describe("App refund window", () => {
     localStorage.clear();
     mockGetGame.mockReset();
     contract.getHouseCommit.mockResolvedValue("commit");
-    contract.placeBet.mockReset().mockResolvedValue(77);
+    contract.placeBetReveal.mockReset().mockResolvedValue(77);
     contract.commitHash.mockReset().mockResolvedValue(new Uint8Array(32));
     contract.randomSecret.mockReset().mockReturnValue(new Uint8Array(32));
     contract.revealPlayer.mockReset().mockResolvedValue();

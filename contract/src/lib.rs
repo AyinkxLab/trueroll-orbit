@@ -279,6 +279,35 @@ impl TrueRoll {
         Ok(count)
     }
 
+    /// Place a bet and reveal the player secret in one call (one wallet signature).
+    /// Safe because the house committed its own secret before this call.
+    pub fn place_bet_reveal(
+        env: Env,
+        player: Address,
+        bet_amount: i128,
+        bet_type: u32,
+        player_guess: u32,
+        player_secret: BytesN<32>,
+    ) -> Result<u64, DiceError> {
+        let commit = sha256(&env, &player_secret);
+        let game_id = Self::place_bet(
+            env.clone(),
+            player.clone(),
+            bet_amount,
+            bet_type,
+            player_guess,
+            commit,
+        )?;
+        let mut game = read_game(&env, game_id)?;
+        game.status = GameStatus::WaitingForHouseReveal;
+        write_game(&env, &game);
+        env.storage()
+            .persistent()
+            .set(&SecretKey::PlayerSecret(game_id), &player_secret);
+        PlayerRevealed { game_id, player }.publish(&env);
+        Ok(game_id)
+    }
+
     /// The player proves their secret matches the bet commitment.
     pub fn reveal_player(
         env: Env,

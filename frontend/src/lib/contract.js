@@ -202,6 +202,30 @@ function decodeScVal(value) {
   return typeof value === "string" ? xdr.ScVal.fromXDR(value, "base64") : value;
 }
 
+export async function placeBetReveal({
+  address,
+  amountStroops,
+  guess,
+  betType = 0,
+  secret,
+  signTransaction,
+}) {
+  const result = await submit(
+    "place_bet_reveal",
+    [
+      addressValue(address),
+      i128(amountStroops),
+      u32(betType),
+      u32(guess),
+      bytes32(secret),
+    ],
+    address,
+    signTransaction,
+  );
+  const retval = decodeScVal(result.returnValue);
+  return retval ? Number(scValToNative(retval)) : null;
+}
+
 export async function revealPlayer({ address, gameId, secret, signTransaction }) {
   return submit(
     "reveal_player",

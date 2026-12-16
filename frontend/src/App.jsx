@@ -57,6 +57,7 @@ import {
   getHouseCommit,
   getStreak,
   placeBet,
+  placeBetReveal,
   randomSecret,
   refund,
   revealPlayer,
@@ -457,34 +458,28 @@ const App = () => {
       return next;
     }
     const secret = randomSecret();
-    const commit = await commitHash(secret);
     if (soundRef.current) playRoll();
     setPhase("placing");
     setGame(null);
-    const gameId = await placeBet({
+    // One signature: the contract commits and reveals the player secret in a
+    // single call, then the Worker reveals the house secret to settle.
+    const gameId = await placeBetReveal({
       address,
       amountStroops: toStroops(betAmount),
       guess: effectiveGuess,
       betType: MODES[mode].id,
-      commit,
+      secret,
       signTransaction: signWithNetworkCheck,
     });
     if (!gameId) throw new Error("The contract did not return a game id.");
 
-    // The secret stays in memory only: it is spent by the reveal below, and
-    // writing it to storage would leave the preimage readable on disk.
+    // The secret stays in memory only; the contract stores it for the reveal.
     localStorage.setItem(
       HISTORY_KEY,
       JSON.stringify([...new Set([gameId, ...readHistory()])].slice(0, 5)),
     );
 
     setPhase("revealing");
-    await revealPlayer({
-      address,
-      gameId,
-      secret,
-      signTransaction: signWithNetworkCheck,
-    });
     let next = await refreshGame(gameId);
     if (wait) {
       for (let i = 0; i < 60; i += 1) {

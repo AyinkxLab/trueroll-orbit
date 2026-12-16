@@ -41,7 +41,7 @@ the commit history between 2026-12-15 and the deadline.
 **Live links.**
 - App: https://ayinkxlab.github.io/trueroll-orbit/
 - API: https://trueroll-orbit-api.olayinkaawal00.workers.dev
-- Contract (Stellar Testnet): `CB726KU5GGSPEILN3X2CCVBKL5NXDULOGL2Y4QBEC7F2KL6PGMUCJJBB`
+- Contract (Stellar Testnet): `CDEMGI2ALNP46BUC3UACKGIIMIX4RTU5HTBJTEZTCRPQZYDYQ6DWSDQX`
 - Repo: https://github.com/AyinkxLab/trueroll-orbit
 
 **Status.** Testnet only, play-money XLM, unaudited. Not a real-money gambling product.

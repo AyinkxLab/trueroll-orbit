@@ -592,3 +592,21 @@ fn arcade_modes_validate_guesses() {
         );
     }
 }
+
+#[test]
+fn place_bet_reveal_sets_waiting_for_house_and_settles() {
+    let env = Env::default();
+    let (client, _c, _house, player) = deploy(&env);
+    let house_secret = secret(&env, 3u8);
+    client.house_commit(&client.get_house(), &hash(&env, &house_secret));
+    let player_secret = secret(&env, 4u8);
+    let id = client.place_bet_reveal(&player, &10_000_000, &0, &3, &player_secret);
+    assert_eq!(id, 1);
+    let game = client.get_game(&1).unwrap();
+    assert_eq!(game.status, GameStatus::WaitingForHouseReveal);
+    assert_eq!(game.player_commit, hash(&env, &player_secret));
+    let roll = client.reveal_house(&client.get_house(), &1, &house_secret);
+    let game = client.get_game(&1).unwrap();
+    assert_eq!(game.status, GameStatus::Settled);
+    assert_eq!(game.roll, roll);
+}

@@ -151,7 +151,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Testnet deployment
 
-- Contract: `CB726KU5GGSPEILN3X2CCVBKL5NXDULOGL2Y4QBEC7F2KL6PGMUCJJBB` (testnet, fresh deployment
+- Contract: `CDEMGI2ALNP46BUC3UACKGIIMIX4RTU5HTBJTEZTCRPQZYDYQ6DWSDQX` (testnet, fresh deployment
   funded with 5000 XLM; the house bot committed at `GAQRRAKBRBWH23QFE7ZZKWU4Z2MQVG4QZ7DWG44Q2VUCBS7ZQFYTWZRT`).
 - API: <https://trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
   `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`).
@@ -327,7 +327,7 @@ Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery
 - **Known limits.** No mainnet deployment, no third-party audit, Worker in-memory rate limiting
   per isolate, Daily Draw relies on the house account holding XLM for payouts.
 
-## Verified on testnet (contract `CB726KU5GGSPEILN3X2CCVBKL5NXDULOGL2Y4QBEC7F2KL6PGMUCJJBB`)
+## Verified on testnet (contract `CDEMGI2ALNP46BUC3UACKGIIMIX4RTU5HTBJTEZTCRPQZYDYQ6DWSDQX`)
 
 Captured on 2026-12-16 by `backend/scripts/prove-testnet.mjs`; raw data in `docs/proof.json` and `docs/proof-jackpot.json`. All transactions are on Stellar Testnet and can be opened at
 `https://stellar.expert/explorer/testnet/tx/<hash>`.
