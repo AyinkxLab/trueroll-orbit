@@ -2,9 +2,11 @@ import http from "node:http";
 import { handleAsNodeRequest } from "cloudflare:node";
 import appModule from "./src/app.js";
 import ticketsModule from "./src/agentTickets.js";
+import houseModule from "./src/houseSettle.js";
 
 const { createApp } = appModule;
 const { createKvTicketStore } = ticketsModule;
+const { settleHouse } = houseModule;
 
 const PORT = 8080;
 let server;
@@ -28,8 +30,22 @@ export default {
     return handleAsNodeRequest(PORT, request);
   },
 
-  // GitHub's cron on this repo doesn't fire reliably; dispatch the house bot ourselves.
+  // Settle waiting games directly from the Worker every minute; fall back to
+  // dispatching the GitHub house bot only when no house key is bound.
   async scheduled(_controller, env) {
+    if (env.HOUSE_SECRET && env.CONTRACT_ID) {
+      try {
+        const result = await settleHouse({
+          contractId: env.CONTRACT_ID,
+          rpcUrl: env.STELLAR_RPC_URL,
+          houseSecret: env.HOUSE_SECRET,
+        });
+        console.log("house settle", JSON.stringify(result));
+        return;
+      } catch (error) {
+        console.error("house settle failed", error.message);
+      }
+    }
     if (!env.GH_DISPATCH_TOKEN) return;
     const res = await fetch(
       "https://api.github.com/repos/AyinkxLab/trueroll-orbit/actions/workflows/house.yml/dispatches",

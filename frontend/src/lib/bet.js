@@ -5,67 +5,89 @@ export const REFUND_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** Game modes. betType matches the contract; payout is a multiple of the bet. */
 export const MODES = {
-  exact: { id: 0, label: "Exact", hint: "Guess the exact roll (1–6)", group: "dice" },
-  low: { id: 1, label: "Low 1–3", hint: "Win if the die rolls 1, 2 or 3", group: "dice" },
+  exact: {
+    id: 0,
+    label: "Exact",
+    hint: "Guess the exact roll (1–6)",
+    group: "dice",
+    how: "Pick one number. One die rolls — if it lands on your number you win 5× your bet.",
+  },
+  low: {
+    id: 1,
+    label: "Low 1–3",
+    hint: "Win if the die rolls 1, 2 or 3",
+    group: "dice",
+    how: "No pick needed. One die rolls — 1, 2 or 3 wins and pays 1.9×; 4–6 loses.",
+  },
   high: {
     id: 2,
     label: "High 4–6",
     hint: "Win if the die rolls 4, 5 or 6",
     group: "dice",
+    how: "No pick needed. One die rolls — 4, 5 or 6 wins and pays 1.9×; 1–3 loses.",
   },
   sum: {
     id: 3,
     label: "2 Dice Sum",
     hint: "Bet on the sum of two dice (2–12)",
     group: "dice",
+    how: "Pick a total from 2 to 12. Two dice roll — if their sum matches your pick you win the shown multiplier (5× for 7, up to 34× for 2 or 12).",
   },
   coin: {
     id: 4,
     label: "Coin Flip",
     hint: "Call the coin — double or nothing",
     group: "arcade",
+    how: "Call Heads or Tails. A coin flips — match it and double your bet (2×), miss it and lose the stake.",
   },
   war: {
     id: 5,
     label: "Higher / Lower",
     hint: "Will your card beat the house card? Ties push",
     group: "arcade",
+    how: "Pick Higher or Lower. You and the house each draw a card from 1 to 13. If your card wins you get 2×; a tie refunds your bet.",
   },
   rps: {
     id: 6,
     label: "Rock Paper Scissors",
     hint: "Pick your move — a win pays 2.9×, ties push",
     group: "arcade",
+    how: "Choose Rock, Paper or Scissors. If your move beats the house you win 2.9×; a tie refunds your bet; a loss takes the stake.",
   },
   plinko: {
     id: 7,
     label: "Plinko",
     hint: "Drop a ball through 8 pegs — up to 13×",
     group: "arcade",
+    how: "No pick needed. A ball drops through 8 pegs into one of 9 slots. The centre slots pay 13×, the outer slots pay less (down to 0.4×). The highlighted slot shows where it landed.",
   },
   wheel: {
     id: 8,
     label: "Lucky Wheel",
     hint: "Spin the 12-segment wheel — up to 3×",
     group: "arcade",
+    how: "No pick needed. A 12-segment wheel spins once — the segment it stops on is your multiplier (0×, 1.2×, 1.5×, 2× or 3×).",
   },
   crash: {
     id: 9,
     label: "Crash",
     hint: "Pick a cash-out target; win if the rocket survives",
     group: "arcade",
+    how: "Pick a cash-out target (1.5× to 10×). A rocket's crash point is fixed on-chain — if it reaches your target before crashing you win your target multiplier; crash earlier and you lose.",
   },
   mines: {
     id: 10,
     label: "Mines",
     hint: "Pick 3 safe tiles on the 5×5 board — pays 1.9×",
     group: "arcade",
+    how: "Pick 3 tiles from the 5×5 board. Five mines are hidden — if all three of your tiles are safe you win 1.9×; hit any mine and the stake is gone.",
   },
   lotto: {
     id: 11,
     label: "Lucky 100",
     hint: "Pick a number from 0 to 99 — pays 90×",
     group: "arcade",
+    how: "Pick a number from 0 to 99 (or hit Random). One number is drawn — match it and win 90× your bet.",
   },
 };
 

@@ -88,6 +88,23 @@ function createApp({ contract, rateLimit, log, tickets, agent } = {}) {
     }
   });
 
+  app.post("/api/settle", async (_req, res, next) => {
+    if (!process.env.HOUSE_SECRET) {
+      return res.status(503).json({ error: "House settlement is not configured" });
+    }
+    try {
+      const { settleHouse } = require("./houseSettle");
+      const result = await settleHouse({
+        contractId: process.env.CONTRACT_ID,
+        rpcUrl: process.env.STELLAR_RPC_URL,
+        houseSecret: process.env.HOUSE_SECRET,
+      });
+      return res.json({ ok: true, ...result });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   app.use(
     "/api/agent",
     createAgentRouter({

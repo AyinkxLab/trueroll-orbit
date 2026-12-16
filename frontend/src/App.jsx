@@ -196,7 +196,6 @@ const App = () => {
   const [feedFilter, setFeedFilter] = useState("all");
   const [route, setRoute] = useState(parseRoute);
   const toastIdRef = useRef(0);
-  const pollRef = useRef(null);
   const diceRefs = useRef([]);
   const autoRef = useRef(false);
 
@@ -330,19 +329,29 @@ const App = () => {
     };
   }, []);
 
-  // Poll the contract while the house reveal is outstanding.
+  // Poll the contract while the house reveal is outstanding. The Worker can
+  // settle immediately with its house key, so ask it once up front and then
+  // check the chain every 2.5s until the game is final.
+  const waitingGameId = phase === "waiting" ? (game?.id ?? null) : null;
   useEffect(() => {
-    if (phase !== "waiting" || !game) return undefined;
-    pollRef.current = setInterval(async () => {
+    if (!waitingGameId) return undefined;
+    let active = true;
+    const requestSettle = () =>
+      fetch(`${API_URL}/api/settle`, { method: "POST" }).catch(() => {});
+    requestSettle();
+    let ticks = 0;
+    const check = async () => {
       try {
-        const next = await refreshGame(game.id);
-        if (next?.status === "Settled" || next?.status === "Refunded") {
-          clearInterval(pollRef.current);
+        const next = await getGame(waitingGameId);
+        if (!active || !next) return;
+        setGame(next);
+        if (next.status === "Settled" || next.status === "Refunded") {
+          active = false;
+          clearInterval(timer);
           setPhase("idle");
-          setSettled((prev) => {
-            const others = prev.filter((item) => item.id !== next.id);
-            return [next, ...others].slice(0, 5);
-          });
+          setSettled((prev) =>
+            [next, ...prev.filter((item) => item.id !== next.id)].slice(0, 5),
+          );
           if (soundRef.current && next.status === "Settled") {
             if (next.payout > 0) playWin();
             else playLose();
@@ -359,10 +368,19 @@ const App = () => {
       } catch {
         /* keep polling */
       }
-    }, 5000);
-
-    return () => clearInterval(pollRef.current);
-  }, [phase, game, refreshGame, notify]);
+    };
+    const timer = setInterval(() => {
+      ticks += 1;
+      if (ticks % 4 === 0) requestSettle();
+      check();
+    }, 2500);
+    const first = setTimeout(check, 1200);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      clearTimeout(first);
+    };
+  }, [waitingGameId, notify]);
 
   // A wallet can switch networks mid-session: say so instead of "rejected".
   const signWithNetworkCheck = useCallback(async (xdr, options) => {
@@ -437,7 +455,8 @@ const App = () => {
     if (wait) {
       for (let i = 0; i < 60; i += 1) {
         if (next?.status === "Settled" || next?.status === "Refunded") break;
-        await new Promise((resolve) => setTimeout(resolve, 5000));
+        await fetch(`${API_URL}/api/settle`, { method: "POST" }).catch(() => {});
+        await new Promise((resolve) => setTimeout(resolve, 2500));
         next = await refreshGame(gameId);
       }
       if (next?.status === "Settled" || next?.status === "Refunded") {
@@ -748,6 +767,12 @@ const App = () => {
                   </h2>
                   <p className="text-muted text-base md:text-lg font-medium">
                     {MODES[mode].hint}
+                  </p>
+                  <p className="mt-3 max-w-xl text-xs sm:text-sm text-white/65 leading-relaxed rounded-xl border border-primary/15 bg-primary/[0.04] px-4 py-3">
+                    <span className="text-primary font-black uppercase tracking-widest text-[10px] mr-2">
+                      How to play
+                    </span>
+                    {MODES[mode].how}
                   </p>
                   {!selectionValid && selectionPrompt(mode, minePicks.length) && (
                     <p className="text-secondary text-sm font-medium mt-2 animate-pulse">
@@ -1510,8 +1535,11 @@ const App = () => {
                   <h3 className="text-xl font-black tracking-tight mb-1">
                     {modeInfo.label}
                   </h3>
-                  <p className="text-xs text-muted mb-4 leading-relaxed">
+                  <p className="text-xs text-muted mb-2 leading-relaxed">
                     {MODE_TAGLINES[key] ?? modeInfo.hint}
+                  </p>
+                  <p className="text-[11px] text-white/60 mb-4 leading-relaxed">
+                    {modeInfo.how}
                   </p>
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-black uppercase tracking-widest text-primary">

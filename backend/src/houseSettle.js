@@ -1,0 +1,140 @@
+const crypto = require("node:crypto");
+const {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  Keypair,
+  Networks,
+  TransactionBuilder,
+  nativeToScVal,
+  scValToNative,
+  rpc,
+  xdr,
+} = require("@stellar/stellar-sdk");
+
+const PASSPHRASE = Networks.TESTNET;
+const MAX_INDEX = 400;
+const STATUSES = ["WaitingForPlayerReveal", "WaitingForHouseReveal", "Settled", "Refunded"];
+const WAITING_FOR_HOUSE = 1;
+
+const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest();
+const u64 = (value) => nativeToScVal(BigInt(value), { type: "u64" });
+const bytes32 = (bytes) => xdr.ScVal.scvBytes(bytes);
+const toHex = (value) => {
+  if (!value) return null;
+  const bytes =
+    value instanceof Uint8Array
+      ? value
+      : Array.isArray(value)
+        ? Uint8Array.from(value)
+        : Uint8Array.from(Object.values(value));
+  return Buffer.from(bytes).toString("hex");
+};
+
+/**
+ * Reveals the house secret for every game waiting on it and rotates the
+ * commitment. Safe to call from the Worker cron or a frontend trigger: the
+ * function is idempotent and skips games another caller already settled.
+ */
+async function settleHouse({ contractId, rpcUrl, houseSecret, log = console } = {}) {
+  if (!contractId) throw new Error("CONTRACT_ID is required");
+  if (!houseSecret) throw new Error("HOUSE_SECRET is required");
+  const server = new rpc.Server(rpcUrl || "https://soroban-testnet.stellar.org");
+  const contract = new Contract(contractId);
+  const keypair = Keypair.fromSecret(houseSecret);
+  const house = new Address(keypair.publicKey()).toScVal();
+
+  const simulate = async (func, params = []) => {
+    const tx = new TransactionBuilder(
+      new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0"),
+      { fee: BASE_FEE, networkPassphrase: PASSPHRASE },
+    )
+      .addOperation(contract.call(func, ...params))
+      .setTimeout(30)
+      .build();
+    const simulation = await server.simulateTransaction(tx);
+    if (!rpc.Api.isSimulationSuccess(simulation)) return undefined;
+    const retval = simulation.result?.retval;
+    return retval ? scValToNative(retval) : undefined;
+  };
+
+  const submit = async (func, params = []) => {
+    const account = await server.getAccount(keypair.publicKey());
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: PASSPHRASE,
+    })
+      .addOperation(contract.call(func, ...params))
+      .setTimeout(60)
+      .build();
+    const prepared = await server.prepareTransaction(tx);
+    prepared.sign(keypair);
+    const sent = await server.sendTransaction(prepared);
+    if (sent.status === "ERROR") {
+      throw new Error(`${func} rejected: ${JSON.stringify(sent.errorResult ?? sent)}`);
+    }
+    const result = await server.pollTransaction(sent.hash, { attempts: 30 });
+    if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+      throw new Error(`${func} failed with status ${result.status} (${sent.hash})`);
+    }
+    return sent.hash;
+  };
+
+  const secretFor = (index) => sha256(`${houseSecret}:${index}`);
+  const commitFor = (index) => sha256(secretFor(index));
+  const secrets = new Map();
+  for (let index = MAX_INDEX; index >= 0; index -= 1) {
+    secrets.set(commitFor(index).toString("hex"), { index, secret: secretFor(index) });
+  }
+
+  const current = toHex(await simulate("get_house_commit"));
+  if (!current) {
+    const hash = await submit("house_commit", [house, bytes32(commitFor(0))]);
+    return { revealed: 0, hashes: [hash], committed: "index 0" };
+  }
+
+  const count = Number(await simulate("get_game_count"));
+  // Scan newest-first so a single trigger settles the round a player just finished.
+  const hashes = [];
+  let revealed = 0;
+  for (let id = count; id >= 1; id -= 1) {
+    let game;
+    try {
+      game = await simulate("get_game", [u64(id)]);
+    } catch {
+      continue;
+    }
+    if (!game) continue;
+    const status = Array.isArray(game.status) ? game.status[0] : STATUSES[Number(game.status)];
+    if (status !== STATUSES[WAITING_FOR_HOUSE]) continue;
+    const entry = secrets.get(toHex(game.house_commit));
+    if (!entry) continue;
+    try {
+      const hash = await submit("reveal_house", [house, u64(id), bytes32(entry.secret)]);
+      hashes.push(hash);
+      revealed += 1;
+    } catch (error) {
+      log.warn?.(`reveal_house ${id} skipped: ${error.message}`);
+    }
+  }
+
+  const currentEntry = secrets.get(current);
+  if (!currentEntry) return { revealed, hashes, committed: "unknown" };
+  if (currentEntry.index >= MAX_INDEX) {
+    throw new Error("commitment index exhausted; raise MAX_INDEX");
+  }
+  // Rotate so a revealed secret is never accepted for new bets.
+  const commitHash = await submit("house_commit", [
+    house,
+    bytes32(commitFor(currentEntry.index + 1)),
+  ]);
+  hashes.push(commitHash);
+  return {
+    revealed,
+    hashes,
+    committed: `index ${currentEntry.index + 1}`,
+  };
+}
+
+module.exports = { settleHouse };
