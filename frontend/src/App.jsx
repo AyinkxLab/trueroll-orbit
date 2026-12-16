@@ -20,6 +20,12 @@ import WalletButton from "./components/WalletButton";
 import AgentPanel from "./components/AgentPanel";
 import DiceRoller from "./components/DiceRoller";
 import ArcadeStage from "./components/ArcadeStage";
+import Sidebar from "./components/Sidebar";
+import StatsBar from "./components/StatsBar";
+import DailyChallenge from "./components/DailyChallenge";
+import FairnessPanel from "./components/FairnessPanel";
+import Toasts from "./components/Toasts";
+import { downloadShareCard } from "./lib/shareCard";
 import {
   BET_TYPE_MODES,
   COIN_SIDES,
@@ -142,12 +148,21 @@ const App = () => {
   const [autoRounds, setAutoRounds] = useState(3);
   const [autoLeft, setAutoLeft] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const [feedFilter, setFeedFilter] = useState("all");
+  const toastIdRef = useRef(0);
   const pollRef = useRef(null);
   const diceRefs = useRef([]);
   const autoRef = useRef(false);
 
   const isRolling = phase === "placing" || phase === "revealing";
   const isAuto = autoLeft > 0;
+  const notify = useCallback((message, kind = "info") => {
+    toastIdRef.current += 1;
+    const id = toastIdRef.current;
+    setToasts((prev) => [...prev.slice(-2), { id, message, kind }]);
+    setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), 4500);
+  }, []);
   const soundRef = useRef(soundOn);
   useEffect(() => {
     soundRef.current = soundOn;
@@ -269,6 +284,14 @@ const App = () => {
             if (next.payout > 0) playWin();
             else playLose();
           }
+          notify(
+            next.status === "Refunded"
+              ? `Game #${next.id} refunded to your wallet.`
+              : next.payout > 0
+                ? `Game #${next.id} won +${formatXlm(fromStroops(next.payout))} XLM!`
+                : `Game #${next.id} settled — better luck next roll.`,
+            next.payout > 0 ? "success" : "info",
+          );
         }
       } catch {
         /* keep polling */
@@ -276,7 +299,7 @@ const App = () => {
     }, 5000);
 
     return () => clearInterval(pollRef.current);
-  }, [phase, game, refreshGame]);
+  }, [phase, game, refreshGame, notify]);
 
   // A wallet can switch networks mid-session: say so instead of "rejected".
   const signWithNetworkCheck = useCallback(async (xdr, options) => {
@@ -384,7 +407,9 @@ const App = () => {
       await placeSingle();
     } catch (e) {
       setPhase("idle");
-      setError(e?.message || "The transaction was rejected.");
+      const message = e?.message || "The transaction was rejected.";
+      setError(message);
+      notify(message, "error");
     }
   };
 
@@ -499,6 +524,7 @@ const App = () => {
   })();
 
   const feedItems = (() => {
+    if (feedFilter === "mine") return settled.filter(Boolean).slice(0, 8);
     const localIds = new Set(settled.map((item) => item.id));
     const merged = [...settled, ...liveGames.filter((item) => !localIds.has(item.id))];
     return merged.filter(Boolean).slice(0, 8);
@@ -518,6 +544,15 @@ const App = () => {
 
   const handleShare = async () => {
     try {
+      if (result) {
+        downloadShareCard({
+          title: "Stellar Testnet",
+          outcome: describeOutcome(result),
+          won: result.won,
+          payout: formatXlm(result.payout),
+          gameId: result.id,
+        });
+      }
       if (navigator.share) {
         await navigator.share({ title: "TrueRoll", text: shareText });
       } else {
@@ -572,12 +607,14 @@ const App = () => {
       <div className="aurora top-[-20%] left-[-10%] opacity-20" />
       <div className="aurora bottom-[-20%] right-[-10%] opacity-20" />
 
+      <Sidebar address={address} onDisconnect={() => setAddress(null)} />
+
       {/* Modern Top Nav */}
-      <nav className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex justify-between items-center gap-3 relative z-20">
+      <nav className="app-topbar w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex justify-between items-center gap-3 relative z-20">
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-2 sm:gap-4 min-w-0"
+          className="flex lg:hidden items-center gap-2 sm:gap-4 min-w-0"
         >
           <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-white rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(255,255,255,0.2)]">
             <Dices className="text-black w-6 h-6 sm:w-7 sm:h-7" />
@@ -625,8 +662,15 @@ const App = () => {
         </motion.div>
       </nav>
 
+      <div className="app-main w-full max-w-7xl mx-auto px-4 sm:px-6 relative z-10 mb-6">
+        <StatsBar />
+      </div>
+
       {/* Main Content Area */}
-      <main className="w-full max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 mt-6 pb-20 relative z-10">
+      <main
+        id="play"
+        className="app-main w-full max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 mt-6 pb-32 lg:pb-20 relative z-10"
+      >
         {/* Left Column: Game Control */}
         <div className="lg:col-span-8 space-y-8">
           <motion.div
@@ -659,7 +703,7 @@ const App = () => {
             </div>
 
             {/* Game mode tabs */}
-            <div className="w-full max-w-4xl space-y-2 mb-10">
+            <div id="modes" className="w-full max-w-4xl space-y-2 mb-10">
               <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted">
                 Dice
               </p>
@@ -1130,6 +1174,7 @@ const App = () => {
 
         {/* Right Column: Performance, Jackpot, Leaderboard & Feed */}
         <div className="lg:col-span-4 space-y-6">
+          <DailyChallenge settled={settled} streak={streak} />
           <motion.div
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -1186,6 +1231,7 @@ const App = () => {
 
           {/* History Feed */}
           <motion.div
+            id="feed"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
@@ -1202,6 +1248,28 @@ const App = () => {
                   Live
                 </span>
               </div>
+            </div>
+
+            <div className="flex gap-2 mb-5" role="tablist" aria-label="Feed filter">
+              {[
+                ["all", "All players"],
+                ["mine", "My games"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={feedFilter === key}
+                  onClick={() => setFeedFilter(key)}
+                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
+                    feedFilter === key
+                      ? "bg-primary text-[#071008] border-primary"
+                      : "bg-white/5 border-white/10 text-muted hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             <div className="space-y-3">
@@ -1267,6 +1335,7 @@ const App = () => {
 
           {/* Leaderboard */}
           <motion.div
+            id="leaderboard"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.15 }}
@@ -1323,9 +1392,23 @@ const App = () => {
         </div>
       </main>
 
-      <AgentPanel />
+      <div className="app-main w-full max-w-7xl mx-auto px-4 sm:px-6 pb-10 relative z-10">
+        <FairnessPanel />
+      </div>
 
-      <footer className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-12 flex flex-col md:flex-row flex-wrap justify-between items-start md:items-center gap-4 md:gap-6 opacity-20 hover:opacity-50 transition-opacity">
+      <div
+        id="agent"
+        className="app-agent w-full max-w-7xl mx-auto px-4 sm:px-6 pb-4 relative z-10"
+      >
+        <AgentPanel />
+      </div>
+
+      <Toasts
+        items={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+
+      <footer className="app-footer w-full max-w-7xl mx-auto px-4 sm:px-6 py-12 flex flex-col md:flex-row flex-wrap justify-between items-start md:items-center gap-4 md:gap-6 opacity-40 hover:opacity-70 transition-opacity">
         <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3 sm:gap-4 md:gap-8 text-[10px] font-black uppercase tracking-[0.2em]">
           <span>Soroban Engine</span>
           <span>Verified Contract</span>

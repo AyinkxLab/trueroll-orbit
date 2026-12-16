@@ -4,12 +4,12 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: "#8b5cf6",
-        secondary: "#06b6d4",
-        success: "#10b981",
-        canvas: "#020205",
-        surface: "#0a0a0f",
-        muted: "#64748b",
+        primary: "#b8f26d",
+        secondary: "#4ade80",
+        success: "#34d399",
+        canvas: "#060a07",
+        surface: "#0c130e",
+        muted: "#7b8f80",
       },
       fontFamily: {
         sans: ["Plus Jakarta Sans", "sans-serif"],

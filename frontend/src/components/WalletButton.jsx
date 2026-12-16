@@ -35,6 +35,15 @@ const WalletButton = ({ address, onConnect }) => {
     }
   };
 
+  // Sidebar's connect button triggers the same flow.
+  useEffect(() => {
+    const onRequest = () => {
+      connectWallet();
+    };
+    window.addEventListener("trueroll:connect", onRequest);
+    return () => window.removeEventListener("trueroll:connect", onRequest);
+  });
+
   if (hasFreighter === false) {
     return (
       <a
