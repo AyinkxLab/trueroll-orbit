@@ -26,6 +26,7 @@ import StatsBar from "./components/StatsBar";
 import DailyChallenge from "./components/DailyChallenge";
 import FairnessPanel from "./components/FairnessPanel";
 import DailyDraw from "./components/DailyDraw";
+import WalletPage from "./components/WalletPage";
 import Toasts from "./components/Toasts";
 import { downloadShareCard } from "./lib/shareCard";
 import { demoGame } from "./lib/demo";
@@ -1814,6 +1815,10 @@ const App = () => {
       ) : route === "draw" ? (
         <div className="app-main w-full max-w-5xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up">
           <DailyDraw address={address} />
+        </div>
+      ) : route === "wallet" ? (
+        <div className="app-main w-full max-w-5xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up">
+          <WalletPage address={address} settled={settled} />
         </div>
       ) : route === "fairness" ? (
         <section

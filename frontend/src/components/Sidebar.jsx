@@ -12,6 +12,7 @@ import {
   ExternalLink,
   LogOut,
   Gift,
+  Wallet,
 } from "lucide-react";
 import { API_URL } from "../lib/api";
 
@@ -21,6 +22,7 @@ const LINKS = [
   { id: "draw", label: "Daily Draw", icon: Gift },
   { id: "feed", label: "Feed", icon: History },
   { id: "leaders", label: "Leaders", icon: Trophy },
+  { id: "wallet", label: "Wallet", icon: Wallet },
   { id: "agent", label: "Agent Mode", icon: Bot },
   { id: "fairness", label: "Fairness", icon: ShieldCheck },
 ];
