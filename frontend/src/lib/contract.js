@@ -71,6 +71,13 @@ export async function getHouseCommit() {
   return commit ? toHex(commit) : null;
 }
 
+export async function getStreak(player) {
+  const value = await readValue("get_streak", [addressValue(player)]).catch(
+    () => undefined,
+  );
+  return value === undefined ? 0 : Number(value);
+}
+
 export async function getGame(gameId) {
   const raw = await readValue("get_game", [u64(gameId)]);
   return raw ? normalizeGame(raw) : null;

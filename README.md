@@ -108,7 +108,7 @@ and `STELLAR_RPC_URL` repository variables.
   **Lucky 100** (pick 0-99, pays 90x).
 - Every outcome is derived deterministically from XOR of the committed player and house secrets, so all games share the
   same commit-reveal fairness model (no extra house trust, no oracle).
-- **Jackpot**: 2% of every losing bet goes into the pot; three exact wins in a row on the same player takes it (paid on-chain with the normal payout).
+- **Jackpot**: 2% of every losing bet goes into the pot; three wins in a row in any game mode on the same player takes it automatically inside `reveal_house` (paid on-chain with the normal payout). Ties/pushes keep the streak, losses reset it. The streak shown in the UI is read from the contract's `get_streak`.
 - **Animated 3D dice** (dice modes) and animated arcade result stages (coin, cards, plinko board, wheel, rocket, mines grid),
   synthesized sound effects, win confetti, share-result button.
 - **Live players feed**, **top-players leaderboard** and **auto-roll** (run 2, 3 or 5 rounds with one click).
@@ -151,7 +151,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Testnet deployment
 
-- Contract: `CDSRPIEEJ6GKM3F4FAON24II3DYW25PJ6WZ43WVSGLKYEUYV4WFKAJDW` (testnet, fresh deployment
+- Contract: `CB726KU5GGSPEILN3X2CCVBKL5NXDULOGL2Y4QBEC7F2KL6PGMUCJJBB` (testnet, fresh deployment
   funded with 5000 XLM; the house bot committed at `GAQRRAKBRBWH23QFE7ZZKWU4Z2MQVG4QZ7DWG44Q2VUCBS7ZQFYTWZRT`).
 - API: <https://trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
   `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`).

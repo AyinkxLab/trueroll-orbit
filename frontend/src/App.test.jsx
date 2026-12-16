@@ -24,6 +24,7 @@ vi.mock("./lib/contract", () => ({
   fromStroops: (v) => String(Number(v) / 10_000_000),
   getGame: mockGetGame,
   getHouseCommit: mockGetHouseCommit,
+  getStreak: vi.fn(async () => 0),
   placeBet: vi.fn(),
   randomSecret: vi.fn(),
   refund: vi.fn(),

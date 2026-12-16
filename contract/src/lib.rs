@@ -489,7 +489,8 @@ impl TrueRoll {
         let mut jackpot: i128 = env.storage().instance().get(&DataKey::Jackpot).unwrap_or(0);
 
         if won {
-            if game.bet_type == BET_EXACT {
+            // Any winning game extends the streak; pushes leave it untouched.
+            if !is_push {
                 let streak: u32 = env
                     .storage()
                     .instance()
@@ -509,11 +510,9 @@ impl TrueRoll {
                 }
             }
         } else if !is_push && payout == 0 {
-            if game.bet_type == BET_EXACT {
-                env.storage()
-                    .instance()
-                    .set(&DataKey::Streak(game.player.clone()), &0u32);
-            }
+            env.storage()
+                .instance()
+                .set(&DataKey::Streak(game.player.clone()), &0u32);
             jackpot = jackpot
                 .checked_add(checked_mul_div(game.bet_amount, JACKPOT_BPS, 10_000)?)
                 .ok_or(DiceError::Overflow)?;

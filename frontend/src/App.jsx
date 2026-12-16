@@ -53,6 +53,7 @@ import {
   fromStroops,
   getGame,
   getHouseCommit,
+  getStreak,
   placeBet,
   randomSecret,
   refund,
@@ -593,17 +594,34 @@ const App = () => {
     { wagered: 0, profit: 0, wins: 0 },
   );
 
-  // Exact-mode win streak from the most recent settled games in this browser.
-  const streak = (() => {
+  // On-chain win streak counts every winning game mode (pushes don't break it).
+  const [onChainStreak, setOnChainStreak] = useState(0);
+  useEffect(() => {
+    if (!address) return undefined;
+    let active = true;
+    const load = () =>
+      getStreak(address)
+        .then((value) => active && setOnChainStreak(Number(value) || 0))
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [address, phase, settled.length]);
+  // Fall back to local history only while the chain read is loading.
+  const localStreak = (() => {
     const ordered = [...settled].sort((a, b) => b.id - a.id);
     let count = 0;
     for (const item of ordered) {
-      if ((item.betType ?? 0) !== 0 || item.status !== "Settled") continue;
-      if (item.payout > 0) count += 1;
-      else break;
+      if (item.status !== "Settled") continue;
+      if (item.payout > item.betAmount) count += 1;
+      else if (item.payout < item.betAmount) break;
     }
     return count;
   })();
+  const streak = address ? Math.max(onChainStreak, localStreak) : 0;
 
   const feedItems = (() => {
     if (feedFilter === "mine") return settled.filter(Boolean).slice(0, 8);
@@ -1293,7 +1311,7 @@ const App = () => {
               </p>
               {streak > 0 && (
                 <p className="text-[10px] font-black text-amber-300 mt-2 uppercase tracking-widest">
-                  🔥 Exact win streak: {streak} — 3 in a row takes the jackpot
+                  🔥 Win streak: {streak} — 3 wins in a row (any game) takes the jackpot
                 </p>
               )}
             </motion.div>
@@ -1316,7 +1334,8 @@ const App = () => {
                 <span className="text-xs font-bold text-muted">XLM</span>
               </div>
               <p className="text-[10px] text-muted font-medium mt-1">
-                2% of every losing bet. Three exact wins in a row takes the pot.
+                2% of every losing bet. Three wins in a row in any game takes the pot
+                automatically.
               </p>
             </motion.div>
 

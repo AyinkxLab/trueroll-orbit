@@ -14,8 +14,7 @@ const DailyChallenge = ({ settled = [], streak = 0 }) => {
   const winsToday = settled.filter(
     (game) =>
       game?.status === "Settled" &&
-      (game.betType ?? 0) === 0 &&
-      game.payout > 0 &&
+      game.payout > game.betAmount &&
       Number(game.createdAt || 0) >= dayStart,
   ).length;
   const progress = Math.min(winsToday, TARGET);
@@ -42,9 +41,10 @@ const DailyChallenge = ({ settled = [], streak = 0 }) => {
           <Flame className="w-3.5 h-3.5" /> {streak} streak
         </span>
       </div>
-      <p className="text-sm font-black mb-1">Win {TARGET} exact rounds today</p>
+      <p className="text-sm font-black mb-1">Win {TARGET} rounds today</p>
       <p className="text-[10px] text-muted mb-3">
-        Exact-mode wins count toward your streak — three in a row takes the jackpot.
+        Every winning game counts toward your streak — three wins in a row takes the
+        jackpot.
       </p>
       <div className="h-2 rounded-full bg-white/5 overflow-hidden">
         <div
@@ -59,7 +59,7 @@ const DailyChallenge = ({ settled = [], streak = 0 }) => {
       </div>
       <div className="flex justify-between mt-2 text-[10px] font-bold text-muted">
         <span>
-          {progress}/{TARGET} exact wins
+          {progress}/{TARGET} wins
         </span>
         <span>
           {done ? "Challenge complete 🎉" : `+${wonToday.toFixed(2)} XLM won today`}
