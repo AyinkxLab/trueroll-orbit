@@ -326,3 +326,33 @@ Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery
   with an allowlist only for public testnet contract addresses.
 - **Known limits.** No mainnet deployment, no third-party audit, Worker in-memory rate limiting
   per isolate, Daily Draw relies on the house account holding XLM for payouts.
+
+## Verified on testnet (contract `CB726KU5GGSPEILN3X2CCVBKL5NXDULOGL2Y4QBEC7F2KL6PGMUCJJBB`)
+
+Captured on 2026-12-16 by `backend/scripts/prove-testnet.mjs`; raw data in `docs/proof.json` and `docs/proof-jackpot.json`. All transactions are on Stellar Testnet and can be opened at
+`https://stellar.expert/explorer/testnet/tx/<hash>`.
+
+| Game | Mode | Result | Place bet tx | House reveal tx |
+| --- | --- | --- | --- | --- |
+| #17 | Exact (guess 1) | roll 4, lost | `e436084657cb38d795410174002f7c7d27534984f69bc0f692998e70b91284bb` | `5c367a7a17852750961a1fa457b130d0f128215177914f5ba6a76f900a1b4028` |
+| #18 | Plinko | bin 5, 0.7x | `4a0c5de4318500db1fc42309e14731ae95c0789f24b0af8d80282f14bcdef5f6` | `fee39a4e951d06b9c7509ff3ec06d1f1403141b6df34bc91d705fe1d4f5708b2` |
+| #19 | Crash (2.0x target) | crash 4.08x, won 2 XLM | `b57271c0ef9b81f2f382912b54f506ff4eeef1825bae0de4190a2693ac8f4c08` | `4ae07233a6920802ce2350d285c8741e2ebb5d370fe12f08adf4ba198722b7ab` |
+| #20 | Mines (tiles 0,1,2) | 0 mines hit, 1.9x | `601a187b1457a81a357add0c44cfa13b9e5cc6dc1ce3b2bcd74d2682b7a58107` | `dd03e61d0a208bed25007f8d8965c7eb533852bf35badf8da87ba1bca90c235d` |
+
+Player reveal txs are in `docs/proof.json` (`revealTx` for each game). Every game above is
+`Settled` on-chain.
+
+### Jackpot proof (3 wins in a row)
+
+Player `GCPVYDRY565PB6UHRNSF6UFDBCXV7CWSRPPGM3UO2OKUCPNVM75ECJ33` won Coin Flip games #51, #52
+and #53 in a row, taking the accumulated jackpot on top of the normal 2x payout:
+
+- Game #51 win: place `999cba4036dab82977d3313903e3b4547b1d6b7449e5e80cc347181d73b60697`, house reveal `e73761f1db7cba60fd713fb6c448bbafbae2039d7cce857ea855715544e1bbfc`
+- Game #52 win: place `cd923a5c676545ede539884a765d8c8bb470b668ac41d1e3879248af6311da90`, house reveal `dc9d37ae82c929fa3916c50212c529f77a8b3ca84856162c485341912680e704`
+- **Game #53 jackpot win**: place `faad99ac01f551ec495cebd48e9e75463feab521b2062239649625563e425234`, player reveal `e3dcf26cf0c99d6b1a59c19d839045ac8fe3a2b993ccc9e0f8c5394000f7ada8`, house reveal `1e0c4cb04451899c2bd83f6b8cd56e456f74131ae022a52f095b8e8f737dae38` — payout **23,200,000 stroops (2.32 XLM)** = 2 XLM normal win + 0.32 XLM jackpot.
+
+### Mobile QA
+
+All routes (`#/play`, `#/games`, `#/draw`, `#/feed`, `#/leaders`, `#/agent`, `#/fairness`)
+were loaded at a 375 x 812 touch viewport against the live Pages site: no horizontal overflow on
+any route. Mobile captures: `docs/screenshots/mobile-play.png`, `docs/screenshots/mobile-games.png`.
