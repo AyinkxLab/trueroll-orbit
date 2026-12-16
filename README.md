@@ -283,3 +283,46 @@ keys. The house bot is a distinct key that commits and reveals the house secret.
   reduced-motion support.
 - **Submission pack**: `docs/submission.md` holds the DoraHacks Build description and a 2–3 minute
   demo video script.
+
+## Screenshots
+
+| Play | Games lobby |
+| --- | --- |
+| ![Play page](docs/screenshots/play.png) | ![Games lobby](docs/screenshots/games.png) |
+
+| Fairness verifier | Agent Mode |
+| --- | --- |
+| ![Fairness verifier](docs/screenshots/fairness.png) | ![Agent Mode](docs/screenshots/agent.png) |
+
+| Leaders |
+| --- |
+| ![Leaders](docs/screenshots/leaders.png) |
+
+## Daily Draw
+
+One shared pot per UTC day. Enter with 1 testnet XLM (native payment to the house account with
+memo `dd:YYYY-MM-DD`). The Worker verifies the payment on Horizon, records the wallet in KV, and
+at 20:00 UTC draws one winner from the day's entries using a keyed SHA-256 seed and pays the pot
+(minus a 1 XLM network-fee reserve) from the house account. One entry per wallet per day; the
+Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery` and
+`POST /api/lottery/enter?player=G...&tx=<hash>&house=G...`.
+
+## Security notes
+
+- **Unaudited testnet software.** Play money only; do not send real funds to any address here.
+- **Keys.** The house keypair (`HOUSE_SECRET`, Worker secret + GitHub secret) commits and reveals
+  the house secret and pays Daily Draw winners. It cannot touch player funds beyond settling
+  games through the contract's own rules. Player keys never leave the wallet extension; Agent
+  Mode tickets are signed by the agent locally.
+- **Commit-reveal limits.** The house must stay funded for payouts and must stay online for the
+  reveal; if the house does not reveal, players can reclaim their stake with `refund` after
+  24 hours. The house secret is derived deterministically from `HOUSE_SECRET` and rotated after
+  each settlement run, so an old secret is never reused for new bets.
+- **Daily Draw.** Entries are verified on Horizon (source, destination, amount, memo) before
+  being stored; a transaction hash can only be used once. The payout is sent by the house account
+  and recorded with its tx hash in KV. KV list updates are read-modify-write, acceptable at
+  demo traffic.
+- **Secrets handling.** No private key, seed or provider token is committed; gitleaks runs in CI
+  with an allowlist only for public testnet contract addresses.
+- **Known limits.** No mainnet deployment, no third-party audit, Worker in-memory rate limiting
+  per isolate, Daily Draw relies on the house account holding XLM for payouts.

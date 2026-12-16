@@ -18,6 +18,7 @@ import { API_URL } from "../lib/api";
 const LINKS = [
   { id: "play", label: "Play", icon: Gamepad2 },
   { id: "games", label: "Games", icon: Dices },
+  { id: "draw", label: "Daily Draw", icon: Gift },
   { id: "feed", label: "Feed", icon: History },
   { id: "leaders", label: "Leaders", icon: Trophy },
   { id: "agent", label: "Agent Mode", icon: Bot },

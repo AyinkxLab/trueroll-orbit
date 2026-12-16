@@ -25,8 +25,10 @@ import { PAGE_IDS } from "./lib/routes";
 import StatsBar from "./components/StatsBar";
 import DailyChallenge from "./components/DailyChallenge";
 import FairnessPanel from "./components/FairnessPanel";
+import DailyDraw from "./components/DailyDraw";
 import Toasts from "./components/Toasts";
 import { downloadShareCard } from "./lib/shareCard";
+import { demoGame } from "./lib/demo";
 import {
   BET_TYPE_MODES,
   COIN_SIDES,
@@ -194,6 +196,7 @@ const App = () => {
   const [autoLeft, setAutoLeft] = useState(0);
   const [copied, setCopied] = useState(false);
   const [toasts, setToasts] = useState([]);
+  const [demoMode, setDemoMode] = useState(false);
   const [feedFilter, setFeedFilter] = useState("all");
   const [route, setRoute] = useState(parseRoute);
   const toastIdRef = useRef(0);
@@ -423,6 +426,36 @@ const App = () => {
   const potential = betAmount * multiplier;
 
   const placeSingle = async ({ wait = false } = {}) => {
+    if (demoMode) {
+      if (soundRef.current) playRoll();
+      setPhase("placing");
+      setGame(null);
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      setPhase("revealing");
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const next = demoGame({
+        betType: MODES[mode].id,
+        guess: effectiveGuess,
+        betAmount: toStroops(betAmount),
+      });
+      setGame(next);
+      setPhase("idle");
+      setSettled((prev) =>
+        [next, ...prev.filter((item) => item.id !== next.id)].slice(0, 5),
+      );
+      if (soundRef.current) {
+        if (next.payout > next.betAmount) playWin();
+        else playLose();
+      }
+      if (next.payout > next.betAmount) {
+        notify(
+          `Demo win! +${formatXlm(fromStroops(next.payout))} XLM (simulated)`,
+          "success",
+        );
+      }
+      void wait;
+      return next;
+    }
     const secret = randomSecret();
     const commit = await commitHash(secret);
     if (soundRef.current) playRoll();
@@ -478,7 +511,7 @@ const App = () => {
   };
 
   const handleRoll = async () => {
-    if (!selectionValid || !address || isRolling || isAuto) return;
+    if (!selectionValid || (!address && !demoMode) || isRolling || isAuto) return;
     const bet = validateBetAmount(betAmount);
     if (!bet.ok) {
       setError(bet.error);
@@ -497,7 +530,7 @@ const App = () => {
   };
 
   const handleAutoRoll = async () => {
-    if (!selectionValid || !address || isRolling || isAuto) return;
+    if (!selectionValid || (!address && !demoMode) || isRolling || isAuto) return;
     const bet = validateBetAmount(betAmount);
     if (!bet.ok) {
       setError(bet.error);
@@ -633,7 +666,7 @@ const App = () => {
   const waitingForHouse = game?.status === "WaitingForHouseReveal";
   const refundInfo = waitingForHouse ? refundStatus(game) : null;
   const canPlay = Boolean(
-    address && selectionValid && houseCommit && !isRolling && !isAuto,
+    (demoMode || (address && houseCommit)) && selectionValid && !isRolling && !isAuto,
   );
 
   const shareText = result
@@ -792,6 +825,30 @@ const App = () => {
                     </span>
                     {MODES[mode].how}
                   </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={demoMode}
+                      onClick={() => {
+                        setDemoMode((value) => !value);
+                        setError("");
+                      }}
+                      disabled={isRolling || isAuto}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest border transition-all ${
+                        demoMode
+                          ? "bg-primary text-[#071008] border-primary"
+                          : "bg-white/5 border-white/10 text-muted hover:text-white"
+                      }`}
+                    >
+                      {demoMode ? "Demo mode: ON" : "Try demo (no wallet)"}
+                    </button>
+                    {demoMode && (
+                      <span className="text-[10px] font-bold text-amber-300">
+                        Simulated locally — nothing is sent on-chain.
+                      </span>
+                    )}
+                  </div>
                   {!selectionValid && selectionPrompt(mode, minePicks.length) && (
                     <p className="text-secondary text-sm font-medium mt-2 animate-pulse">
                       {selectionPrompt(mode, minePicks.length)}
@@ -1161,9 +1218,11 @@ const App = () => {
                       <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
                       WAITING FOR HOUSE REVEAL
                     </>
-                  ) : address ? (
+                  ) : address || demoMode ? (
                     selectionValid ? (
-                      houseCommitStatus === "loading" ? (
+                      demoMode ? (
+                        `DEMO ROLL FOR ${formatXlm(potential)} XLM`
+                      ) : houseCommitStatus === "loading" ? (
                         "CHECKING THE HOUSE COMMITMENT…"
                       ) : houseCommit ? (
                         `ROLL FOR ${formatXlm(potential)} XLM`
@@ -1760,6 +1819,10 @@ const App = () => {
         >
           <AgentPanel />
         </section>
+      ) : route === "draw" ? (
+        <div className="app-main w-full max-w-5xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up">
+          <DailyDraw address={address} />
+        </div>
       ) : route === "fairness" ? (
         <section
           id="page-fairness"

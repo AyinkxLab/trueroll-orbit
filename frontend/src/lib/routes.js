@@ -1,1 +1,1 @@
-export const PAGE_IDS = ["play", "games", "feed", "leaders", "agent", "fairness"];
+export const PAGE_IDS = ["play", "games", "draw", "feed", "leaders", "agent", "fairness"];

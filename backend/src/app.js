@@ -5,7 +5,8 @@ const { createRequestLogger } = require("./requestLogger");
 const { createMemoryTicketStore } = require("./agentTickets");
 const { createAgentRouter, agentConfigFromEnv } = require("./agentRoutes");
 
-function createApp({ contract, rateLimit, log, tickets, agent } = {}) {
+function createApp({ contract, rateLimit, log, tickets, agent, kv } = {}) {
+  const { createLotteryRouter, drawIfDue } = require("./lottery");
   const service = contract || new (require("./services/contract"))();
   const app = express();
 
@@ -113,6 +114,20 @@ function createApp({ contract, rateLimit, log, tickets, agent } = {}) {
       config: typeof agent === "object" ? agent : agentConfigFromEnv(),
     }),
   );
+
+  app.use(
+    "/api/lottery",
+    createLotteryRouter({ kv: kv || null, houseSecret: process.env.HOUSE_SECRET }),
+  );
+
+  app.post("/api/lottery/draw", async (_req, res) => {
+    try {
+      await drawIfDue({ kv: kv || null, houseSecret: process.env.HOUSE_SECRET });
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  });
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Endpoint not found" });

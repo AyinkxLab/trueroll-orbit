@@ -3,10 +3,12 @@ import { handleAsNodeRequest } from "cloudflare:node";
 import appModule from "./src/app.js";
 import ticketsModule from "./src/agentTickets.js";
 import houseModule from "./src/houseSettle.js";
+import lotteryModule from "./src/lottery.js";
 
 const { createApp } = appModule;
 const { createKvTicketStore } = ticketsModule;
 const { settleHouse } = houseModule;
+const { drawIfDue } = lotteryModule;
 
 const PORT = 8080;
 let server;
@@ -23,6 +25,7 @@ export default {
       applyBindings(env);
       const app = createApp({
         tickets: env.AGENT_KV ? createKvTicketStore(env.AGENT_KV) : undefined,
+        kv: env.AGENT_KV || null,
       });
       server = http.createServer(app);
       server.listen(PORT);
@@ -33,6 +36,13 @@ export default {
   // Settle waiting games directly from the Worker every minute; fall back to
   // dispatching the GitHub house bot only when no house key is bound.
   async scheduled(_controller, env) {
+    if (env.AGENT_KV) {
+      try {
+        await drawIfDue({ kv: env.AGENT_KV, houseSecret: env.HOUSE_SECRET });
+      } catch (error) {
+        console.error("lottery draw failed", error.message);
+      }
+    }
     if (env.HOUSE_SECRET && env.CONTRACT_ID) {
       try {
         const result = await settleHouse({
