@@ -97,8 +97,13 @@ export function normalizeGame(raw) {
     rollTwo: Number(raw.roll_two ?? 0),
     payout: Number(raw.payout),
     createdAt: Number(raw.created_at),
+    token: raw.token || "",
   };
 }
+
+export const USDC_TOKEN_ID = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+export const isUsdcGame = (game) =>
+  String(game?.token || "").startsWith(USDC_TOKEN_ID.slice(0, 12));
 
 const STATUSES = [
   "WaitingForPlayerReveal",

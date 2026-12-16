@@ -80,6 +80,7 @@ class ContractService {
       rollTwo: Number(raw.roll_two ?? 0),
       payout: Number(raw.payout),
       createdAt: Number(raw.created_at),
+      token: raw.token || "",
     };
   }
 

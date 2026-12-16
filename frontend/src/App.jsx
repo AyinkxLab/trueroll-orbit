@@ -29,6 +29,7 @@ import DailyDraw from "./components/DailyDraw";
 import WalletPage from "./components/WalletPage";
 import Toasts from "./components/Toasts";
 import { downloadShareCard } from "./lib/shareCard";
+import { isUsdcGame } from "./lib/contract";
 import { demoGame } from "./lib/demo";
 import {
   BET_TYPE_MODES,
@@ -198,6 +199,7 @@ const App = () => {
   const [demoMode, setDemoMode] = useState(false);
   const [token, setToken] = useState("xlm");
   const [feedFilter, setFeedFilter] = useState("all");
+  const [feedToken, setFeedToken] = useState("all");
   const [route, setRoute] = useState(parseRoute);
   const toastIdRef = useRef(0);
   const diceRefs = useRef([]);
@@ -609,18 +611,24 @@ const App = () => {
     isRolling ||
     (game?.status === "WaitingForHouseReveal" && phase === "waiting" && !result);
 
-  const stats = settled.reduce(
-    (total, item) => {
-      const wagered = fromStroops(item.betAmount ?? 0);
-      const won = item.payout > 0;
-      return {
-        wagered: total.wagered + wagered,
-        profit: total.profit + (won ? fromStroops(item.payout) - wagered : -wagered),
-        wins: total.wins + (won ? 1 : 0),
-      };
-    },
-    { wagered: 0, profit: 0, wins: 0 },
-  );
+  const statsFor = (usdc) =>
+    settled
+      .filter((item) => isUsdcGame(item) === usdc)
+      .reduce(
+        (total, item) => {
+          const wagered = fromStroops(item.betAmount ?? 0);
+          const won = item.payout > 0;
+          return {
+            wagered: total.wagered + wagered,
+            profit: total.profit + (won ? fromStroops(item.payout) - wagered : -wagered),
+            wins: total.wins + (won ? 1 : 0),
+            count: total.count + 1,
+          };
+        },
+        { wagered: 0, profit: 0, wins: 0, count: 0 },
+      );
+  const statsXlm = statsFor(false);
+  const statsUsdc = statsFor(true);
 
   // On-chain win streak counts every winning game mode (pushes don't break it).
   const [onChainStreak, setOnChainStreak] = useState(0);
@@ -652,10 +660,16 @@ const App = () => {
   const streak = address ? Math.max(onChainStreak, localStreak) : 0;
 
   const feedItems = (() => {
-    if (feedFilter === "mine") return settled.filter(Boolean).slice(0, 8);
-    const localIds = new Set(settled.map((item) => item.id));
-    const merged = [...settled, ...liveGames.filter((item) => !localIds.has(item.id))];
-    return merged.filter(Boolean).slice(0, 8);
+    let items;
+    if (feedFilter === "mine") items = settled.filter(Boolean);
+    else {
+      const localIds = new Set(settled.map((item) => item.id));
+      items = [...settled, ...liveGames.filter((item) => !localIds.has(item.id))];
+    }
+    if (feedToken !== "all") {
+      items = items.filter((item) => isUsdcGame(item) === (feedToken === "usdc"));
+    }
+    return items.filter(Boolean).slice(0, 8);
   })();
 
   const waitingForHouse = game?.status === "WaitingForHouseReveal";
@@ -1373,22 +1387,31 @@ const App = () => {
                 </span>
                 <TrendingUp className="w-4 h-4 text-secondary" />
               </div>
-              <div className="flex items-baseline gap-3">
-                <span
-                  className={`text-5xl font-black tracking-tighter ${stats.profit >= 0 ? "text-white" : "text-amber-400"}`}
-                >
-                  {stats.profit >= 0 ? "+" : ""}
-                  {stats.profit.toFixed(2)}
-                </span>
-                <span className="text-sm font-bold text-muted">
-                  {token === "usdc" ? "USDC" : "XLM"}
-                </span>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  ["XLM", statsXlm],
+                  ["USDC", statsUsdc],
+                ].map(([unit, s]) => (
+                  <div
+                    key={unit}
+                    className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2"
+                  >
+                    <p className="text-[8px] font-black uppercase tracking-[0.2em] text-muted mb-1">
+                      {unit}
+                    </p>
+                    <p
+                      className={`text-2xl font-black tracking-tighter ${s.profit >= 0 ? "text-white" : "text-amber-400"}`}
+                    >
+                      {s.profit >= 0 ? "+" : ""}
+                      {s.profit.toFixed(2)}
+                    </p>
+                    <p className="text-[9px] text-muted font-medium mt-1">
+                      {s.wins} win{s.wins === 1 ? "" : "s"} / {s.count} game
+                      {s.count === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                ))}
               </div>
-              <p className="text-[10px] text-muted font-medium mt-2">
-                {stats.wins} win{stats.wins === 1 ? "" : "s"} from {settled.length}{" "}
-                settled game
-                {settled.length === 1 ? "" : "s"} in this browser
-              </p>
               {streak > 0 && (
                 <p className="text-[10px] font-black text-amber-300 mt-2 uppercase tracking-widest">
                   🔥 Win streak: {streak} — 3 wins in a row (any game) takes the jackpot
@@ -1411,11 +1434,11 @@ const App = () => {
                 <span className="text-3xl font-black tracking-tighter text-amber-300">
                   {Number(fromStroops(jackpot)).toFixed(2)}
                 </span>
-                <span className="text-xs font-bold text-muted">XLM</span>
+                <span className="text-xs font-bold text-muted">shared XLM/USDC pool</span>
               </div>
               <p className="text-[10px] text-muted font-medium mt-1">
-                2% of every losing bet. Three wins in a row in any game takes the pot
-                automatically.
+                One on-chain jackpot. 2% of every losing bet (XLM or USDC); three wins in
+                a row in any game takes the pot, paid in the currency of the winning bet.
               </p>
             </motion.div>
 
@@ -1454,6 +1477,28 @@ const App = () => {
                     className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
                       feedFilter === key
                         ? "bg-primary text-[#071008] border-primary"
+                        : "bg-white/5 border-white/10 text-muted hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2 mb-5" role="tablist" aria-label="Feed token">
+                {[
+                  ["all", "All tokens"],
+                  ["xlm", "XLM"],
+                  ["usdc", "USDC"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={feedToken === key}
+                    onClick={() => setFeedToken(key)}
+                    className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
+                      feedToken === key
+                        ? "bg-secondary text-[#071008] border-secondary"
                         : "bg-white/5 border-white/10 text-muted hover:text-white"
                     }`}
                   >
@@ -1810,18 +1855,30 @@ const App = () => {
               </ol>
             )}
           </div>
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="metric">
               <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
-                Your profit
+                XLM profit
               </p>
-              <p className="text-2xl font-black">{stats.profit.toFixed(2)} XLM</p>
+              <p className="text-2xl font-black text-primary">
+                {statsXlm.profit.toFixed(2)} XLM
+              </p>
             </div>
             <div className="metric">
               <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
-                Your wins
+                USDC profit
               </p>
-              <p className="text-2xl font-black">{stats.wins}</p>
+              <p className="text-2xl font-black text-secondary">
+                {statsUsdc.profit.toFixed(2)} USDC
+              </p>
+            </div>
+            <div className="metric">
+              <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
+                Wins (XLM / USDC)
+              </p>
+              <p className="text-2xl font-black">
+                {statsXlm.wins} / {statsUsdc.wins}
+              </p>
             </div>
             <div className="metric">
               <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
