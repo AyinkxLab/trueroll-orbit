@@ -31,7 +31,7 @@ const DailyDraw = ({ address, apiUrl = API_URL }) => {
   const load = useCallback(async () => {
     try {
       const [lotteryRes, houseRes] = await Promise.all([
-        fetch(`${apiUrl}/api/lottery`),
+        fetch(`${apiUrl}/api/lottery/`),
         fetch(`${apiUrl}/api/house`),
       ]);
       if (lotteryRes.ok) setInfo(await lotteryRes.json());
@@ -47,7 +47,7 @@ const DailyDraw = ({ address, apiUrl = API_URL }) => {
   useEffect(() => {
     let active = true;
     const fetchInfo = () =>
-      Promise.all([fetch(`${apiUrl}/api/lottery`), fetch(`${apiUrl}/api/house`)])
+      Promise.all([fetch(`${apiUrl}/api/lottery/`), fetch(`${apiUrl}/api/house`)])
         .then(async ([lotteryRes, houseRes]) => {
           if (!active) return;
           if (lotteryRes.ok) setInfo(await lotteryRes.json());
