@@ -46,8 +46,7 @@ test("renders the redesigned shell, connects a mock wallet and exposes the modes
   await page.goto("/");
 
   await expect(page.getByText("TRUEROLL").first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "How fairness works" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "My games" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Predict & Roll" })).toBeVisible();
 
   for (const label of [
     "Exact",
@@ -76,8 +75,24 @@ test("renders the redesigned shell, connects a mock wallet and exposes the modes
   ).toBeVisible();
 });
 
-test("fairness verifier rejects garbage input with a clear message", async ({ page }) => {
+test("sidebar navigates to separate games, feed, fairness and agent pages", async ({
+  page,
+}) => {
   await page.goto("/");
+  await page.goto("/#/games");
+  await expect(page.getByRole("heading", { name: "Pick your game" })).toBeVisible();
+  await page.goto("/#/feed");
+  await expect(page.getByRole("heading", { name: "Roll feed" })).toBeVisible();
+  await page.goto("/#/leaders");
+  await expect(page.getByRole("heading", { name: "Top players" })).toBeVisible();
+  await page.goto("/#/fairness");
+  await expect(page.getByRole("heading", { name: "How fairness works" })).toBeVisible();
+  await page.goto("/#/agent");
+  await expect(page.locator("section#page-agent")).toBeVisible();
+});
+
+test("fairness verifier rejects garbage input with a clear message", async ({ page }) => {
+  await page.goto("/#/fairness");
   await page.getByLabel("Game ID").fill("0");
   await page.getByRole("button", { name: /verify game/i }).click();
   await expect(page.getByRole("alert")).toContainText(/valid game id/i);

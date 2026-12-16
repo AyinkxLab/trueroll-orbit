@@ -21,6 +21,7 @@ import AgentPanel from "./components/AgentPanel";
 import DiceRoller from "./components/DiceRoller";
 import ArcadeStage from "./components/ArcadeStage";
 import Sidebar from "./components/Sidebar";
+import { PAGE_IDS } from "./lib/routes";
 import StatsBar from "./components/StatsBar";
 import DailyChallenge from "./components/DailyChallenge";
 import FairnessPanel from "./components/FairnessPanel";
@@ -67,6 +68,49 @@ const SUMS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const DICE_MODE_KEYS = MODE_KEYS.filter((key) => MODES[key].group === "dice");
 const ARCADE_MODE_KEYS = MODE_KEYS.filter((key) => MODES[key].group === "arcade");
 const NO_GUESS_MODES = ["low", "high", "plinko", "wheel"];
+const MODE_EMOJI = {
+  exact: "🎯",
+  low: "🔻",
+  high: "🔺",
+  sum: "🎲",
+  coin: "🪙",
+  war: "🃏",
+  rps: "✊",
+  plinko: "🟡",
+  wheel: "🎡",
+  crash: "🚀",
+  mines: "💎",
+  lotto: "🎱",
+};
+
+const MODE_TAGLINES = {
+  exact: "Call the exact roll — 5× payout",
+  low: "Die lands 1–3 — 1.9× payout",
+  high: "Die lands 4–6 — 1.9× payout",
+  sum: "Two dice, any total from 2 to 12 — up to 34×",
+  coin: "Call heads or tails — 2× payout",
+  war: "Beat the house card — 2× payout, ties refund",
+  rps: "Rock, paper, scissors vs the house — 2.9×",
+  plinko: "Drop through 8 pegs into 9 bins — up to 13×",
+  wheel: "Spin the 12-segment wheel — up to 3×",
+  crash: "Pick a multiplier and cash out before the crash",
+  mines: "Pick 3 safe tiles on a 5×5 board — 1.9×",
+  lotto: "Match the lucky number from 0 to 99 — 90×",
+};
+
+const defaultGuessFor = (key) => {
+  if (key === "exact") return 1;
+  if (key === "sum") return 7;
+  if (key === "crash") return 20;
+  if (key === "mines") return packMinePicks([0, 1, 2]);
+  return 0;
+};
+
+const parseRoute = () => {
+  const hash = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+  return PAGE_IDS.includes(hash) ? hash : "play";
+};
+
 const FEED_ICONS = {
   4: "🪙",
   5: "🃏",
@@ -150,6 +194,7 @@ const App = () => {
   const [copied, setCopied] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [feedFilter, setFeedFilter] = useState("all");
+  const [route, setRoute] = useState(parseRoute);
   const toastIdRef = useRef(0);
   const pollRef = useRef(null);
   const diceRefs = useRef([]);
@@ -167,6 +212,24 @@ const App = () => {
   useEffect(() => {
     soundRef.current = soundOn;
   }, [soundOn]);
+
+  useEffect(() => {
+    const onHash = () => {
+      setRoute(parseRoute());
+      try {
+        window.scrollTo({ top: 0 });
+      } catch {
+        /* jsdom */
+      }
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const navigate = useCallback((page) => {
+    window.location.hash = `#/${page}`;
+    setRoute(page);
+  }, []);
 
   const refreshGame = useCallback(async (gameId) => {
     const next = await getGame(gameId);
@@ -607,7 +670,7 @@ const App = () => {
       <div className="aurora top-[-20%] left-[-10%] opacity-20" />
       <div className="aurora bottom-[-20%] right-[-10%] opacity-20" />
 
-      <Sidebar address={address} onDisconnect={() => setAddress(null)} />
+      <Sidebar address={address} route={route} onDisconnect={() => setAddress(null)} />
 
       {/* Modern Top Nav */}
       <nav className="app-topbar w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex justify-between items-center gap-3 relative z-20">
@@ -666,165 +729,135 @@ const App = () => {
         <StatsBar />
       </div>
 
-      {/* Main Content Area */}
-      <main
-        id="play"
-        className="app-main w-full max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 mt-6 pb-32 lg:pb-20 relative z-10"
-      >
-        {/* Left Column: Game Control */}
-        <div className="lg:col-span-8 space-y-8">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="stage p-8 sm:p-12 flex flex-col items-center"
-          >
-            <div className="w-full flex justify-between items-start mb-10">
-              <div>
-                <h2 className="text-4xl md:text-5xl font-black mb-2 tracking-tighter">
-                  Predict & Roll
-                </h2>
-                <p className="text-muted text-base md:text-lg font-medium">
-                  {MODES[mode].hint}
-                </p>
-                {!selectionValid && selectionPrompt(mode, minePicks.length) && (
-                  <p className="text-secondary text-sm font-medium mt-2 animate-pulse">
-                    {selectionPrompt(mode, minePicks.length)}
+      {route === "play" ? (
+        <main
+          id="page-play"
+          className="app-main w-full max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 mt-6 pb-32 lg:pb-20 relative z-10"
+        >
+          {/* Left Column: Game Control */}
+          <div className="lg:col-span-8 space-y-8">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="stage p-8 sm:p-12 flex flex-col items-center"
+            >
+              <div className="w-full flex justify-between items-start mb-10">
+                <div>
+                  <h2 className="text-4xl md:text-5xl font-black mb-2 tracking-tighter">
+                    Predict & Roll
+                  </h2>
+                  <p className="text-muted text-base md:text-lg font-medium">
+                    {MODES[mode].hint}
                   </p>
-                )}
-              </div>
-              <div className="hidden md:flex gap-3">
-                <div
-                  className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center border border-white/10 hover:border-white/20 transition-all cursor-help group"
-                  title="Each die = 4 bytes of XOR(player secret, house secret), mod 6 + 1. Both secrets are committed before the roll."
-                >
-                  <ShieldCheck className="w-6 h-6 text-secondary group-hover:scale-110 transition-transform" />
+                  {!selectionValid && selectionPrompt(mode, minePicks.length) && (
+                    <p className="text-secondary text-sm font-medium mt-2 animate-pulse">
+                      {selectionPrompt(mode, minePicks.length)}
+                    </p>
+                  )}
+                </div>
+                <div className="hidden md:flex gap-3">
+                  <div
+                    className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center border border-white/10 hover:border-white/20 transition-all cursor-help group"
+                    title="Each die = 4 bytes of XOR(player secret, house secret), mod 6 + 1. Both secrets are committed before the roll."
+                  >
+                    <ShieldCheck className="w-6 h-6 text-secondary group-hover:scale-110 transition-transform" />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Game mode tabs */}
-            <div id="modes" className="w-full max-w-4xl space-y-2 mb-10">
-              <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted">
-                Dice
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {DICE_MODE_KEYS.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={mode === key}
-                    disabled={isRolling || isAuto}
-                    onClick={() => chooseMode(key)}
-                    className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
-                      mode === key
-                        ? "bg-white text-black border-white"
-                        : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
-                    }`}
-                  >
-                    {MODES[key].label}
-                  </button>
-                ))}
+              {/* Game mode tabs */}
+              <div id="modes" className="w-full max-w-4xl space-y-2 mb-10">
+                <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted">
+                  Dice
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {DICE_MODE_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={mode === key}
+                      disabled={isRolling || isAuto}
+                      onClick={() => chooseMode(key)}
+                      className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
+                        mode === key
+                          ? "bg-white text-black border-white"
+                          : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
+                      }`}
+                    >
+                      {MODES[key].label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted pt-2">
+                  Arcade
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {ARCADE_MODE_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={mode === key}
+                      disabled={isRolling || isAuto}
+                      onClick={() => chooseMode(key)}
+                      className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
+                        mode === key
+                          ? "bg-secondary text-black border-secondary"
+                          : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
+                      }`}
+                    >
+                      {MODES[key].label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted pt-2">
-                Arcade
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {ARCADE_MODE_KEYS.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={mode === key}
-                    disabled={isRolling || isAuto}
-                    onClick={() => chooseMode(key)}
-                    className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
-                      mode === key
-                        ? "bg-secondary text-black border-secondary"
-                        : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
-                    }`}
-                  >
-                    {MODES[key].label}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            {/* Result stage */}
-            <div className="relative mb-16 flex items-center justify-center w-full">
-              {isDiceStage ? (
-                <DiceRoller
-                  rolling={stageRolling}
-                  roll={result?.roll ?? 0}
-                  rollTwo={
-                    stageMode === "sum" || result?.betType === 3
-                      ? (result?.rollTwo ?? 0)
-                      : 0
-                  }
-                  isSum={stageMode === "sum" || result?.betType === 3}
-                  won={Boolean(result?.won)}
-                  settled={Boolean(result)}
-                />
-              ) : (
-                <ArcadeStage mode={stageMode} rolling={stageRolling} result={result} />
-              )}
-              {waitingForHouse && (
-                <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] font-black uppercase tracking-widest text-secondary animate-pulse">
-                  House reveal pending…
-                </span>
-              )}
-              {result && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.6, y: 10 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  className="absolute -top-6 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-white text-black whitespace-nowrap"
+              {/* Result stage */}
+              <div className="relative mb-16 flex items-center justify-center w-full">
+                {isDiceStage ? (
+                  <DiceRoller
+                    rolling={stageRolling}
+                    roll={result?.roll ?? 0}
+                    rollTwo={
+                      stageMode === "sum" || result?.betType === 3
+                        ? (result?.rollTwo ?? 0)
+                        : 0
+                    }
+                    isSum={stageMode === "sum" || result?.betType === 3}
+                    won={Boolean(result?.won)}
+                    settled={Boolean(result)}
+                  />
+                ) : (
+                  <ArcadeStage mode={stageMode} rolling={stageRolling} result={result} />
+                )}
+                {waitingForHouse && (
+                  <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] font-black uppercase tracking-widest text-secondary animate-pulse">
+                    House reveal pending…
+                  </span>
+                )}
+                {result && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.6, y: 10 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    className="absolute -top-6 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-white text-black whitespace-nowrap"
+                  >
+                    {game.status === "Refunded"
+                      ? "Refunded"
+                      : result.won
+                        ? `Winner! +${formatXlm(result.payout)} XLM`
+                        : "Try again"}
+                  </motion.div>
+                )}
+              </div>
+
+              {/* Selection Grid */}
+              {mode === "exact" && (
+                <div
+                  className="dice-grid mb-10"
+                  role="radiogroup"
+                  aria-label="Pick a number from 1 to 6"
+                  onKeyDown={(e) => handleDiceKeyDown(e, DICE, diceRefs)}
                 >
-                  {game.status === "Refunded"
-                    ? "Refunded"
-                    : result.won
-                      ? `Winner! +${formatXlm(result.payout)} XLM`
-                      : "Try again"}
-                </motion.div>
-              )}
-            </div>
-
-            {/* Selection Grid */}
-            {mode === "exact" && (
-              <div
-                className="dice-grid mb-10"
-                role="radiogroup"
-                aria-label="Pick a number from 1 to 6"
-                onKeyDown={(e) => handleDiceKeyDown(e, DICE, diceRefs)}
-              >
-                {DICE.map((num, index) => (
-                  <button
-                    key={num}
-                    ref={(node) => {
-                      diceRefs.current[index] = node;
-                    }}
-                    type="button"
-                    role="radio"
-                    onClick={() => setGuess(num)}
-                    disabled={isRolling || isAuto}
-                    tabIndex={guess === num || (!guess && num === 1) ? 0 : -1}
-                    className={`dice-option ${guess === num ? "selected" : ""} focus-visible`}
-                    aria-label={`Select number ${num}`}
-                    aria-checked={guess === num}
-                  >
-                    {num}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {mode === "sum" && (
-              <div
-                className="flex flex-wrap justify-center gap-2 mb-10 max-w-xl"
-                role="radiogroup"
-                aria-label="Pick a sum from 2 to 12"
-                onKeyDown={(e) => handleDiceKeyDown(e, SUMS, diceRefs)}
-              >
-                {SUMS.map((num, index) => {
-                  const active = guess === num;
-                  return (
+                  {DICE.map((num, index) => (
                     <button
                       key={num}
                       ref={(node) => {
@@ -834,423 +867,682 @@ const App = () => {
                       role="radio"
                       onClick={() => setGuess(num)}
                       disabled={isRolling || isAuto}
-                      tabIndex={active || (!guess && num === 2) ? 0 : -1}
-                      aria-label={`Select sum ${num}`}
-                      aria-checked={active}
-                      className={`w-14 h-16 rounded-2xl border text-sm font-black flex flex-col items-center justify-center transition-all focus-visible ${
-                        active
-                          ? "bg-white text-black border-white"
-                          : "bg-white/5 border-white/10 text-white/80 hover:border-white/30"
-                      }`}
+                      tabIndex={guess === num || (!guess && num === 1) ? 0 : -1}
+                      className={`dice-option ${guess === num ? "selected" : ""} focus-visible`}
+                      aria-label={`Select number ${num}`}
+                      aria-checked={guess === num}
                     >
                       {num}
-                      <span
-                        className={`text-[9px] font-bold ${active ? "text-black/60" : "text-muted"}`}
-                      >
-                        {payoutMultiplier("sum", num)}x
-                      </span>
                     </button>
-                  );
-                })}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
 
-            {(mode === "low" || mode === "high") && (
-              <p className="text-secondary text-sm font-medium mb-10 text-center">
-                {mode === "low"
-                  ? "Betting the die rolls 1–3"
-                  : "Betting the die rolls 4–6"}{" "}
-                • <span className="text-white font-bold">1.9× payout</span>
-              </p>
-            )}
-
-            {optionRow(
-              mode,
-              "coin",
-              COIN_SIDES.map((label, value) => ({ label, value })),
-            )}
-            {optionRow(
-              mode,
-              "war",
-              WAR_SIDES.map((label, value) => ({ label, value })),
-            )}
-            {optionRow(
-              mode,
-              "rps",
-              RPS_MOVES.map((label, value) => ({
-                label: `${["✊", "✋", "✌️"][value]} ${label}`,
-                value,
-              })),
-            )}
-            {optionRow(
-              mode,
-              "crash",
-              CRASH_TARGETS.map(({ value, multiplier }) => ({
-                label: `${multiplier}×`,
-                value,
-              })),
-            )}
-
-            {(mode === "plinko" || mode === "wheel") && (
-              <p className="text-secondary text-sm font-medium mb-10 text-center">
-                {mode === "plinko"
-                  ? "No pick needed — place your bet and the ball drops through 8 pegs"
-                  : "No pick needed — place your bet and spin the 12-segment wheel"}{" "}
-                •{" "}
-                <span className="text-white font-bold">
-                  up to {payoutMultiplier(mode)}× payout
-                </span>
-              </p>
-            )}
-
-            {mode === "mines" && (
-              <div className="w-full max-w-sm mb-10">
+              {mode === "sum" && (
                 <div
-                  className="grid grid-cols-5 gap-2"
-                  role="group"
-                  aria-label="Pick 3 tiles"
+                  className="flex flex-wrap justify-center gap-2 mb-10 max-w-xl"
+                  role="radiogroup"
+                  aria-label="Pick a sum from 2 to 12"
+                  onKeyDown={(e) => handleDiceKeyDown(e, SUMS, diceRefs)}
                 >
-                  {Array.from({ length: 25 }, (_, tile) => {
-                    const picked = minePicks.includes(tile);
-                    const order = minePicks.indexOf(tile);
+                  {SUMS.map((num, index) => {
+                    const active = guess === num;
                     return (
                       <button
-                        key={tile}
+                        key={num}
+                        ref={(node) => {
+                          diceRefs.current[index] = node;
+                        }}
                         type="button"
-                        aria-label={`Tile ${tile + 1}`}
-                        aria-pressed={picked}
+                        role="radio"
+                        onClick={() => setGuess(num)}
                         disabled={isRolling || isAuto}
-                        onClick={() => toggleMinePick(tile)}
-                        className={`aspect-square rounded-xl border text-sm font-black transition-all focus-visible ${
-                          picked
+                        tabIndex={active || (!guess && num === 2) ? 0 : -1}
+                        aria-label={`Select sum ${num}`}
+                        aria-checked={active}
+                        className={`w-14 h-16 rounded-2xl border text-sm font-black flex flex-col items-center justify-center transition-all focus-visible ${
+                          active
                             ? "bg-white text-black border-white"
-                            : "bg-white/5 border-white/10 text-white/70 hover:border-white/30"
+                            : "bg-white/5 border-white/10 text-white/80 hover:border-white/30"
                         }`}
                       >
-                        {picked ? `💎 ${order + 1}` : tile + 1}
+                        {num}
+                        <span
+                          className={`text-[9px] font-bold ${active ? "text-black/60" : "text-muted"}`}
+                        >
+                          {payoutMultiplier("sum", num)}x
+                        </span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted mt-3">
-                  {minePicks.length}/3 tiles picked • 5 mines on the board
+              )}
+
+              {(mode === "low" || mode === "high") && (
+                <p className="text-secondary text-sm font-medium mb-10 text-center">
+                  {mode === "low"
+                    ? "Betting the die rolls 1–3"
+                    : "Betting the die rolls 4–6"}{" "}
+                  • <span className="text-white font-bold">1.9× payout</span>
                 </p>
-              </div>
-            )}
+              )}
 
-            {mode === "lotto" && (
-              <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
-                <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted">
-                  Your number
-                  <input
-                    type="number"
-                    min={0}
-                    max={99}
-                    value={guess ?? ""}
-                    disabled={isRolling || isAuto}
-                    onChange={(event) => {
-                      const raw = event.target.value;
-                      if (raw === "") {
-                        setGuess(null);
-                        return;
-                      }
-                      const value = Number.parseInt(raw, 10);
-                      setGuess(
-                        Number.isNaN(value) ? null : Math.max(0, Math.min(99, value)),
-                      );
-                    }}
-                    aria-label="Lucky number from 0 to 99"
-                    className="w-24 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white font-black text-center focus-visible"
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={isRolling || isAuto}
-                  onClick={() => setGuess(Math.floor(Math.random() * 100))}
-                  className="px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-white/5 border border-white/10 text-secondary hover:border-white/30"
-                >
-                  Random pick
-                </button>
-              </div>
-            )}
+              {optionRow(
+                mode,
+                "coin",
+                COIN_SIDES.map((label, value) => ({ label, value })),
+              )}
+              {optionRow(
+                mode,
+                "war",
+                WAR_SIDES.map((label, value) => ({ label, value })),
+              )}
+              {optionRow(
+                mode,
+                "rps",
+                RPS_MOVES.map((label, value) => ({
+                  label: `${["✊", "✋", "✌️"][value]} ${label}`,
+                  value,
+                })),
+              )}
+              {optionRow(
+                mode,
+                "crash",
+                CRASH_TARGETS.map(({ value, multiplier }) => ({
+                  label: `${multiplier}×`,
+                  value,
+                })),
+              )}
 
-            {mode === "exact" && guess && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-center mb-8"
-              >
-                <p className="text-secondary text-sm font-medium">
-                  You selected <span className="text-white font-bold">{guess}</span> •
-                  Ready to play!
+              {(mode === "plinko" || mode === "wheel") && (
+                <p className="text-secondary text-sm font-medium mb-10 text-center">
+                  {mode === "plinko"
+                    ? "No pick needed — place your bet and the ball drops through 8 pegs"
+                    : "No pick needed — place your bet and spin the 12-segment wheel"}{" "}
+                  •{" "}
+                  <span className="text-white font-bold">
+                    up to {payoutMultiplier(mode)}× payout
+                  </span>
                 </p>
-              </motion.div>
-            )}
+              )}
 
-            {/* Betting Controls */}
-            <div className="w-full max-w-xl space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                <div className="metric">
-                  <div className="text-[10px] font-black text-muted uppercase tracking-widest mb-3">
-                    Bet Amount
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <span className="text-3xl md:text-4xl font-black tracking-tighter">
-                      {betAmount}{" "}
-                      <span className="text-sm font-bold text-muted">XLM</span>
-                    </span>
-                    <div className="flex gap-2">
-                      {[10, 25, 50, 100].map((v) => (
+              {mode === "mines" && (
+                <div className="w-full max-w-sm mb-10">
+                  <div
+                    className="grid grid-cols-5 gap-2"
+                    role="group"
+                    aria-label="Pick 3 tiles"
+                  >
+                    {Array.from({ length: 25 }, (_, tile) => {
+                      const picked = minePicks.includes(tile);
+                      const order = minePicks.indexOf(tile);
+                      return (
                         <button
-                          key={v}
+                          key={tile}
                           type="button"
-                          onClick={() => setBetAmount(v)}
-                          className={`px-3 py-1.5 rounded-lg text-[10px] font-black border transition-all focus-visible ${
-                            betAmount === v
+                          aria-label={`Tile ${tile + 1}`}
+                          aria-pressed={picked}
+                          disabled={isRolling || isAuto}
+                          onClick={() => toggleMinePick(tile)}
+                          className={`aspect-square rounded-xl border text-sm font-black transition-all focus-visible ${
+                            picked
                               ? "bg-white text-black border-white"
-                              : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:bg-white/10"
+                              : "bg-white/5 border-white/10 text-white/70 hover:border-white/30"
                           }`}
                         >
-                          {v}
+                          {picked ? `💎 ${order + 1}` : tile + 1}
                         </button>
-                      ))}
+                      );
+                    })}
+                  </div>
+                  <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted mt-3">
+                    {minePicks.length}/3 tiles picked • 5 mines on the board
+                  </p>
+                </div>
+              )}
+
+              {mode === "lotto" && (
+                <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
+                  <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted">
+                    Your number
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={guess ?? ""}
+                      disabled={isRolling || isAuto}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        if (raw === "") {
+                          setGuess(null);
+                          return;
+                        }
+                        const value = Number.parseInt(raw, 10);
+                        setGuess(
+                          Number.isNaN(value) ? null : Math.max(0, Math.min(99, value)),
+                        );
+                      }}
+                      aria-label="Lucky number from 0 to 99"
+                      className="w-24 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white font-black text-center focus-visible"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isRolling || isAuto}
+                    onClick={() => setGuess(Math.floor(Math.random() * 100))}
+                    className="px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-white/5 border border-white/10 text-secondary hover:border-white/30"
+                  >
+                    Random pick
+                  </button>
+                </div>
+              )}
+
+              {mode === "exact" && guess && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="text-center mb-8"
+                >
+                  <p className="text-secondary text-sm font-medium">
+                    You selected <span className="text-white font-bold">{guess}</span> •
+                    Ready to play!
+                  </p>
+                </motion.div>
+              )}
+
+              {/* Betting Controls */}
+              <div className="w-full max-w-xl space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                  <div className="metric">
+                    <div className="text-[10px] font-black text-muted uppercase tracking-widest mb-3">
+                      Bet Amount
+                    </div>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <span className="text-3xl md:text-4xl font-black tracking-tighter">
+                        {betAmount}{" "}
+                        <span className="text-sm font-bold text-muted">XLM</span>
+                      </span>
+                      <div className="flex gap-2">
+                        {[10, 25, 50, 100].map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            onClick={() => setBetAmount(v)}
+                            className={`px-3 py-1.5 rounded-lg text-[10px] font-black border transition-all focus-visible ${
+                              betAmount === v
+                                ? "bg-white text-black border-white"
+                                : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:bg-white/10"
+                            }`}
+                          >
+                            {v}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="metric">
+                    <div className="text-[10px] font-black text-muted uppercase tracking-widest mb-3">
+                      Potential Payout
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl md:text-4xl font-black text-primary tracking-tighter">
+                        {formatXlm(potential)}
+                      </span>
+                      <span className="text-sm font-bold text-muted">XLM</span>
+                    </div>
+                    <div className="text-[10px] text-secondary font-medium mt-1">
+                      {isUpToMode(mode) ? "up to " : ""}
+                      {multiplier}x multiplier
                     </div>
                   </div>
                 </div>
-                <div className="metric">
-                  <div className="text-[10px] font-black text-muted uppercase tracking-widest mb-3">
-                    Potential Payout
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl md:text-4xl font-black text-primary tracking-tighter">
-                      {formatXlm(potential)}
-                    </span>
-                    <span className="text-sm font-bold text-muted">XLM</span>
-                  </div>
-                  <div className="text-[10px] text-secondary font-medium mt-1">
-                    {isUpToMode(mode) ? "up to " : ""}
-                    {multiplier}x multiplier
-                  </div>
-                </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={handleRoll}
-                disabled={!canPlay}
-                className="cta-button w-full focus-visible text-base md:text-lg disabled:opacity-50"
-              >
-                {phase === "placing" ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                    ESCROWING YOUR BET...
-                  </>
-                ) : phase === "revealing" ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                    REVEALING YOUR SECRET...
-                  </>
-                ) : waitingForHouse ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                    WAITING FOR HOUSE REVEAL
-                  </>
-                ) : address ? (
-                  selectionValid ? (
-                    houseCommitStatus === "loading" ? (
-                      "CHECKING THE HOUSE COMMITMENT…"
-                    ) : houseCommit ? (
-                      `ROLL FOR ${formatXlm(potential)} XLM`
+                <button
+                  type="button"
+                  onClick={handleRoll}
+                  disabled={!canPlay}
+                  className="cta-button w-full focus-visible text-base md:text-lg disabled:opacity-50"
+                >
+                  {phase === "placing" ? (
+                    <>
+                      <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                      ESCROWING YOUR BET...
+                    </>
+                  ) : phase === "revealing" ? (
+                    <>
+                      <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                      REVEALING YOUR SECRET...
+                    </>
+                  ) : waitingForHouse ? (
+                    <>
+                      <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                      WAITING FOR HOUSE REVEAL
+                    </>
+                  ) : address ? (
+                    selectionValid ? (
+                      houseCommitStatus === "loading" ? (
+                        "CHECKING THE HOUSE COMMITMENT…"
+                      ) : houseCommit ? (
+                        `ROLL FOR ${formatXlm(potential)} XLM`
+                      ) : (
+                        "HOUSE IS NOT COMMITTED YET"
+                      )
                     ) : (
-                      "HOUSE IS NOT COMMITTED YET"
+                      "SELECT A NUMBER FIRST"
                     )
                   ) : (
-                    "SELECT A NUMBER FIRST"
-                  )
-                ) : (
-                  "CONNECT WALLET TO PLAY"
-                )}
-                {!isRolling && canPlay && <ArrowRight className="w-5 h-5" />}
-              </button>
+                    "CONNECT WALLET TO PLAY"
+                  )}
+                  {!isRolling && canPlay && <ArrowRight className="w-5 h-5" />}
+                </button>
 
-              {/* Auto-roll mode */}
-              <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-bold text-muted">
-                <span className="uppercase tracking-widest">Auto roll</span>
-                {[2, 3, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    disabled={isAuto}
-                    onClick={() => setAutoRounds(n)}
-                    className={`px-2.5 py-1 rounded-md border ${
-                      autoRounds === n
-                        ? "bg-white/15 text-white border-white/30"
-                        : "bg-white/5 border-white/5 hover:border-white/20"
-                    }`}
-                  >
-                    ×{n}
-                  </button>
-                ))}
-                {isAuto ? (
-                  <button
-                    type="button"
-                    onClick={stopAuto}
-                    className="ml-1 px-3 py-1 rounded-md bg-amber-400/20 text-amber-200 border border-amber-400/30 uppercase tracking-widest"
-                  >
-                    Stop ({autoLeft} left)
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleAutoRoll}
-                    disabled={!canPlay}
-                    className="ml-1 px-3 py-1 rounded-md bg-secondary/15 text-secondary border border-secondary/30 uppercase tracking-widest disabled:opacity-40"
-                  >
-                    Run auto roll
-                  </button>
-                )}
-              </div>
-
-              {error && (
-                <p role="alert" className="text-center text-xs font-bold text-amber-300">
-                  {error}
-                </p>
-              )}
-
-              {/* Screen readers hear the result; the dice card is visual only. */}
-              <p className="sr-only" role="status" aria-live="polite">
-                {describeGame(game)}
-              </p>
-
-              {result && (
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest hover:border-white/30 transition-colors"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    {copied ? "Copied!" : "Share result"}
-                  </button>
-                </div>
-              )}
-
-              {waitingForHouse && (
-                <div className="text-center space-y-2">
-                  <p className="text-[10px] text-muted font-medium">
-                    Your secret is on chain and the house secret was committed before you
-                    bet. The house bot settles games on a schedule; you can reclaim the
-                    bet once 24 hours have passed.
-                  </p>
-                  {refundInfo.eligible ? (
+                {/* Auto-roll mode */}
+                <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-bold text-muted">
+                  <span className="uppercase tracking-widest">Auto roll</span>
+                  {[2, 3, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      disabled={isAuto}
+                      onClick={() => setAutoRounds(n)}
+                      className={`px-2.5 py-1 rounded-md border ${
+                        autoRounds === n
+                          ? "bg-white/15 text-white border-white/30"
+                          : "bg-white/5 border-white/5 hover:border-white/20"
+                      }`}
+                    >
+                      ×{n}
+                    </button>
+                  ))}
+                  {isAuto ? (
                     <button
                       type="button"
-                      onClick={handleRefund}
-                      className="text-[10px] font-black uppercase tracking-widest text-secondary hover:underline"
+                      onClick={stopAuto}
+                      className="ml-1 px-3 py-1 rounded-md bg-amber-400/20 text-amber-200 border border-amber-400/30 uppercase tracking-widest"
                     >
-                      Claim refund
+                      Stop ({autoLeft} left)
                     </button>
                   ) : (
-                    <p className="text-[10px] font-bold text-muted">
-                      Refund available in {formatRefundWait(refundInfo.remainingMs)}
-                    </p>
+                    <button
+                      type="button"
+                      onClick={handleAutoRoll}
+                      disabled={!canPlay}
+                      className="ml-1 px-3 py-1 rounded-md bg-secondary/15 text-secondary border border-secondary/30 uppercase tracking-widest disabled:opacity-40"
+                    >
+                      Run auto roll
+                    </button>
                   )}
                 </div>
-              )}
 
-              {address && selectionValid && !waitingForHouse && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="text-center text-[10px] text-muted font-medium"
+                {error && (
+                  <p
+                    role="alert"
+                    className="text-center text-xs font-bold text-amber-300"
+                  >
+                    {error}
+                  </p>
+                )}
+
+                {/* Screen readers hear the result; the dice card is visual only. */}
+                <p className="sr-only" role="status" aria-live="polite">
+                  {describeGame(game)}
+                </p>
+
+                {result && (
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleShare}
+                      className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest hover:border-white/30 transition-colors"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      {copied ? "Copied!" : "Share result"}
+                    </button>
+                  </div>
+                )}
+
+                {waitingForHouse && (
+                  <div className="text-center space-y-2">
+                    <p className="text-[10px] text-muted font-medium">
+                      Your secret is on chain and the house secret was committed before
+                      you bet. The house bot settles games on a schedule; you can reclaim
+                      the bet once 24 hours have passed.
+                    </p>
+                    {refundInfo.eligible ? (
+                      <button
+                        type="button"
+                        onClick={handleRefund}
+                        className="text-[10px] font-black uppercase tracking-widest text-secondary hover:underline"
+                      >
+                        Claim refund
+                      </button>
+                    ) : (
+                      <p className="text-[10px] font-bold text-muted">
+                        Refund available in {formatRefundWait(refundInfo.remainingMs)}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {address && selectionValid && !waitingForHouse && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="text-center text-[10px] text-muted font-medium"
+                  >
+                    Commit-reveal on Soroban • Escrow held by the contract •{" "}
+                    {formatXlm(multiplier)}x payout
+                  </motion.div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Right Column: Performance, Jackpot, Leaderboard & Feed */}
+          <div className="lg:col-span-4 space-y-6">
+            <DailyChallenge settled={settled} streak={streak} />
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="metric"
+            >
+              <div className="flex justify-between items-center mb-6">
+                <span className="text-xs font-black text-muted uppercase tracking-[0.2em]">
+                  Live Profit
+                </span>
+                <TrendingUp className="w-4 h-4 text-secondary" />
+              </div>
+              <div className="flex items-baseline gap-3">
+                <span
+                  className={`text-5xl font-black tracking-tighter ${stats.profit >= 0 ? "text-white" : "text-amber-400"}`}
                 >
-                  Commit-reveal on Soroban • Escrow held by the contract •{" "}
-                  {formatXlm(multiplier)}x payout
-                </motion.div>
+                  {stats.profit >= 0 ? "+" : ""}
+                  {stats.profit.toFixed(2)}
+                </span>
+                <span className="text-sm font-bold text-muted">XLM</span>
+              </div>
+              <p className="text-[10px] text-muted font-medium mt-2">
+                {stats.wins} win{stats.wins === 1 ? "" : "s"} from {settled.length}{" "}
+                settled game
+                {settled.length === 1 ? "" : "s"} in this browser
+              </p>
+              {streak > 0 && (
+                <p className="text-[10px] font-black text-amber-300 mt-2 uppercase tracking-widest">
+                  🔥 Exact win streak: {streak} — 3 in a row takes the jackpot
+                </p>
               )}
-            </div>
-          </motion.div>
-        </div>
+            </motion.div>
 
-        {/* Right Column: Performance, Jackpot, Leaderboard & Feed */}
-        <div className="lg:col-span-4 space-y-6">
-          <DailyChallenge settled={settled} streak={streak} />
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="metric"
-          >
-            <div className="flex justify-between items-center mb-6">
-              <span className="text-xs font-black text-muted uppercase tracking-[0.2em]">
-                Live Profit
-              </span>
-              <TrendingUp className="w-4 h-4 text-secondary" />
-            </div>
-            <div className="flex items-baseline gap-3">
-              <span
-                className={`text-5xl font-black tracking-tighter ${stats.profit >= 0 ? "text-white" : "text-amber-400"}`}
-              >
-                {stats.profit >= 0 ? "+" : ""}
-                {stats.profit.toFixed(2)}
-              </span>
-              <span className="text-sm font-bold text-muted">XLM</span>
-            </div>
-            <p className="text-[10px] text-muted font-medium mt-2">
-              {stats.wins} win{stats.wins === 1 ? "" : "s"} from {settled.length} settled
-              game
-              {settled.length === 1 ? "" : "s"} in this browser
-            </p>
-            {streak > 0 && (
-              <p className="text-[10px] font-black text-amber-300 mt-2 uppercase tracking-widest">
-                🔥 Exact win streak: {streak} — 3 in a row takes the jackpot
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="metric"
+            >
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-xs font-black text-muted uppercase tracking-[0.2em]">
+                  Jackpot
+                </span>
+                <Sparkles className="w-4 h-4 text-amber-300" />
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-black tracking-tighter text-amber-300">
+                  {Number(fromStroops(jackpot)).toFixed(2)}
+                </span>
+                <span className="text-xs font-bold text-muted">XLM</span>
+              </div>
+              <p className="text-[10px] text-muted font-medium mt-1">
+                2% of every losing bet. Three exact wins in a row takes the pot.
+              </p>
+            </motion.div>
+
+            {/* History Feed */}
+            <motion.div
+              id="feed"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.1 }}
+              className="stage p-8 flex-grow"
+            >
+              <div className="flex items-center justify-between mb-8">
+                <div className="flex items-center gap-3">
+                  <History className="w-5 h-5 text-primary" />
+                  <h3 className="text-lg font-black tracking-tighter">ROLL FEED</h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" />
+                  <span className="text-[10px] font-black text-muted uppercase tracking-widest">
+                    Live
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex gap-2 mb-5" role="tablist" aria-label="Feed filter">
+                {[
+                  ["all", "All players"],
+                  ["mine", "My games"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={feedFilter === key}
+                    onClick={() => setFeedFilter(key)}
+                    className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
+                      feedFilter === key
+                        ? "bg-primary text-[#071008] border-primary"
+                        : "bg-white/5 border-white/10 text-muted hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-3">
+                <AnimatePresence initial={false}>
+                  {feedItems.length === 0 ? (
+                    <div className="text-center py-16 opacity-10">
+                      <History className="w-16 h-16 mx-auto mb-4" />
+                      <p className="text-sm font-black tracking-widest">
+                        AWAITING ACTIVITY
+                      </p>
+                    </div>
+                  ) : (
+                    feedItems.map((item) => {
+                      const wagered = fromStroops(item.betAmount ?? 0);
+                      const won = item.payout > 0;
+                      const sum = (item.roll ?? 0) + (item.rollTwo ?? 0);
+                      return (
+                        <motion.div
+                          key={item.id}
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          className="flex items-center justify-between p-4 rounded-2xl bg-white/2 border border-white/5 hover:bg-white/5 transition-all"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg font-black ${won ? "bg-white text-black" : "bg-white/5 text-muted"}`}
+                            >
+                              {item.status === "Settled"
+                                ? item.betType === 3
+                                  ? sum
+                                  : (FEED_ICONS[item.betType] ?? item.roll ?? "–")
+                                : "…"}
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black text-muted uppercase tracking-widest">
+                                {modeLabel(item)} • #{item.id}
+                              </p>
+                              <p className="text-[10px] font-bold opacity-30 font-mono">
+                                {shortAddress(item.player)} · {item.status}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p
+                              className={`text-sm font-black ${won ? "text-secondary" : "text-muted"}`}
+                            >
+                              {won
+                                ? `+${formatXlm(fromStroops(item.payout))} XLM`
+                                : item.status === "Refunded"
+                                  ? "refunded"
+                                  : item.status === "Settled"
+                                    ? `-${formatXlm(wagered)} XLM`
+                                    : "…"}
+                            </p>
+                          </div>
+                        </motion.div>
+                      );
+                    })
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+
+            {/* Leaderboard */}
+            <motion.div
+              id="leaderboard"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.15 }}
+              className="stage p-8"
+            >
+              <div className="flex items-center gap-3 mb-5">
+                <Trophy className="w-5 h-5 text-amber-300" />
+                <h3 className="text-lg font-black tracking-tighter">TOP PLAYERS</h3>
+              </div>
+              {leaders.length === 0 ? (
+                <p className="text-[10px] font-bold text-muted uppercase tracking-widest opacity-60">
+                  No settled games yet
+                </p>
+              ) : (
+                <ol className="space-y-2">
+                  {leaders.slice(0, 5).map((row, index) => (
+                    <li
+                      key={row.player}
+                      className="flex items-center justify-between text-[11px] font-bold"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className="text-muted w-4">#{index + 1}</span>
+                        <span className="font-mono text-white/70">
+                          {shortAddress(row.player)}
+                        </span>
+                      </span>
+                      <span
+                        className={
+                          row.profitStroops >= 0 ? "text-secondary" : "text-amber-300"
+                        }
+                      >
+                        {row.profitStroops >= 0 ? "+" : ""}
+                        {Number(fromStroops(row.profitStroops)).toFixed(2)} XLM
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </motion.div>
+
+            {houseCommitStatus === "loading" && (
+              <p className="flex items-center gap-2 text-[10px] font-bold text-muted">
+                <span className="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                Checking the house commitment…
               </p>
             )}
-          </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="metric"
-          >
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-xs font-black text-muted uppercase tracking-[0.2em]">
-                Jackpot
-              </span>
-              <Sparkles className="w-4 h-4 text-amber-300" />
+            {houseCommitStatus === "missing" && (
+              <p className="flex items-start gap-2 text-[10px] font-bold text-amber-300">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                The house has not committed a secret yet, so betting is paused.
+              </p>
+            )}
+          </div>
+        </main>
+      ) : route === "games" ? (
+        <section
+          id="page-games"
+          className="app-main w-full max-w-7xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-primary mb-2">
+                Game lobby
+              </p>
+              <h2 className="text-4xl md:text-5xl font-black tracking-tighter">
+                Pick your game
+              </h2>
+              <p className="text-muted mt-2">
+                Twelve provably fair games. Every round settles on Soroban with the same
+                commit-reveal engine.
+              </p>
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black tracking-tighter text-amber-300">
-                {Number(fromStroops(jackpot)).toFixed(2)}
-              </span>
-              <span className="text-xs font-bold text-muted">XLM</span>
+            <a
+              href="#/play"
+              className="px-5 py-3 rounded-2xl bg-gradient-to-br from-[#c8ff7d] to-[#8ee25a] text-[#071008] text-[10px] font-black uppercase tracking-widest"
+            >
+              Back to table →
+            </a>
+          </div>
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {MODE_KEYS.map((key, index) => {
+              const modeInfo = MODES[key];
+              const mult = payoutMultiplier(key, defaultGuessFor(key));
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    chooseMode(key);
+                    navigate("play");
+                  }}
+                  style={{ animationDelay: `${index * 35}ms` }}
+                  className={`fade-up lift text-left rounded-3xl border p-5 backdrop-blur bg-white/[0.025] ${
+                    mode === key ? "border-primary/40 lime-ring" : "border-white/5"
+                  }`}
+                >
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-2xl">
+                      {MODE_EMOJI[key] ?? "🎲"}
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[9px] font-black uppercase tracking-widest text-muted">
+                      {modeInfo.group}
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-black tracking-tight mb-1">
+                    {modeInfo.label}
+                  </h3>
+                  <p className="text-xs text-muted mb-4 leading-relaxed">
+                    {MODE_TAGLINES[key] ?? modeInfo.hint}
+                  </p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-primary">
+                      {isUpToMode(key) ? "up to " : ""}
+                      {mult}× payout
+                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-white/70">
+                      {mode === key ? "Selected · Play →" : "Play →"}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : route === "feed" ? (
+        <section
+          id="page-feed"
+          className="app-main w-full max-w-5xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-primary mb-2">
+                On-chain activity
+              </p>
+              <h2 className="text-4xl font-black tracking-tighter">Roll feed</h2>
+              <p className="text-muted mt-2">
+                Live settled games from every player on TrueRoll.
+              </p>
             </div>
-            <p className="text-[10px] text-muted font-medium mt-1">
-              2% of every losing bet. Three exact wins in a row takes the pot.
-            </p>
-          </motion.div>
-
-          {/* History Feed */}
-          <motion.div
-            id="feed"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-            className="stage p-8 flex-grow"
-          >
-            <div className="flex items-center justify-between mb-8">
-              <div className="flex items-center gap-3">
-                <History className="w-5 h-5 text-primary" />
-                <h3 className="text-lg font-black tracking-tighter">ROLL FEED</h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" />
-                <span className="text-[10px] font-black text-muted uppercase tracking-widest">
-                  Live
-                </span>
-              </div>
-            </div>
-
-            <div className="flex gap-2 mb-5" role="tablist" aria-label="Feed filter">
+            <div className="flex gap-2" role="tablist" aria-label="Feed filter">
               {[
                 ["all", "All players"],
                 ["mine", "My games"],
@@ -1261,7 +1553,7 @@ const App = () => {
                   role="tab"
                   aria-selected={feedFilter === key}
                   onClick={() => setFeedFilter(key)}
-                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
+                  className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${
                     feedFilter === key
                       ? "bg-primary text-[#071008] border-primary"
                       : "bg-white/5 border-white/10 text-muted hover:text-white"
@@ -1271,101 +1563,117 @@ const App = () => {
                 </button>
               ))}
             </div>
-
-            <div className="space-y-3">
-              <AnimatePresence initial={false}>
-                {feedItems.length === 0 ? (
-                  <div className="text-center py-16 opacity-10">
-                    <History className="w-16 h-16 mx-auto mb-4" />
-                    <p className="text-sm font-black tracking-widest">
-                      AWAITING ACTIVITY
-                    </p>
-                  </div>
-                ) : (
-                  feedItems.map((item) => {
-                    const wagered = fromStroops(item.betAmount ?? 0);
-                    const won = item.payout > 0;
-                    const sum = (item.roll ?? 0) + (item.rollTwo ?? 0);
-                    return (
-                      <motion.div
-                        key={item.id}
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        className="flex items-center justify-between p-4 rounded-2xl bg-white/2 border border-white/5 hover:bg-white/5 transition-all"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg font-black ${won ? "bg-white text-black" : "bg-white/5 text-muted"}`}
-                          >
-                            {item.status === "Settled"
-                              ? item.betType === 3
-                                ? sum
-                                : (FEED_ICONS[item.betType] ?? item.roll ?? "–")
-                              : "…"}
-                          </div>
-                          <div>
-                            <p className="text-[10px] font-black text-muted uppercase tracking-widest">
-                              {modeLabel(item)} • #{item.id}
-                            </p>
-                            <p className="text-[10px] font-bold opacity-30 font-mono">
-                              {shortAddress(item.player)} · {item.status}
-                            </p>
-                          </div>
+          </div>
+          <div className="stage p-6 sm:p-8">
+            {feedItems.length === 0 ? (
+              <div className="text-center py-20 opacity-30">
+                <History className="w-12 h-12 mx-auto mb-4" />
+                <p className="text-xs font-black tracking-widest uppercase">
+                  {feedFilter === "mine" ? "No games played yet" : "Awaiting activity"}
+                </p>
+                {feedFilter === "mine" && (
+                  <a
+                    href="#/play"
+                    className="inline-block mt-4 text-[10px] font-black uppercase tracking-widest text-primary"
+                  >
+                    Play your first round →
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {feedItems.map((item) => {
+                  const wagered = fromStroops(item.betAmount ?? 0);
+                  const won = item.payout > 0;
+                  const sum = (item.roll ?? 0) + (item.rollTwo ?? 0);
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:bg-white/5 transition-all"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg font-black ${won ? "bg-primary text-[#071008]" : "bg-white/5 text-muted"}`}
+                        >
+                          {item.status === "Settled"
+                            ? item.betType === 3
+                              ? sum
+                              : (FEED_ICONS[item.betType] ?? item.roll ?? "–")
+                            : "…"}
                         </div>
-                        <div className="text-right">
-                          <p
-                            className={`text-sm font-black ${won ? "text-secondary" : "text-muted"}`}
-                          >
-                            {won
-                              ? `+${formatXlm(fromStroops(item.payout))} XLM`
-                              : item.status === "Refunded"
-                                ? "refunded"
-                                : item.status === "Settled"
-                                  ? `-${formatXlm(wagered)} XLM`
-                                  : "…"}
+                        <div>
+                          <p className="text-[10px] font-black text-muted uppercase tracking-widest">
+                            {modeLabel(item)} • #{item.id}
+                          </p>
+                          <p className="text-[10px] font-bold opacity-40 font-mono">
+                            {shortAddress(item.player)} · {item.status}
                           </p>
                         </div>
-                      </motion.div>
-                    );
-                  })
-                )}
-              </AnimatePresence>
-            </div>
-          </motion.div>
-
-          {/* Leaderboard */}
-          <motion.div
-            id="leaderboard"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.15 }}
-            className="stage p-8"
-          >
-            <div className="flex items-center gap-3 mb-5">
-              <Trophy className="w-5 h-5 text-amber-300" />
-              <h3 className="text-lg font-black tracking-tighter">TOP PLAYERS</h3>
-            </div>
+                      </div>
+                      <p
+                        className={`text-sm font-black ${won ? "text-primary" : "text-muted"}`}
+                      >
+                        {won
+                          ? `+${formatXlm(fromStroops(item.payout))} XLM`
+                          : item.status === "Refunded"
+                            ? "refunded"
+                            : item.status === "Settled"
+                              ? `-${formatXlm(wagered)} XLM`
+                              : "…"}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+      ) : route === "leaders" ? (
+        <section
+          id="page-leaders"
+          className="app-main w-full max-w-4xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up"
+        >
+          <p className="text-[10px] font-black uppercase tracking-[0.28em] text-primary mb-2">
+            Hall of fame
+          </p>
+          <h2 className="text-4xl font-black tracking-tighter mb-2">Top players</h2>
+          <p className="text-muted mb-8">
+            Net profit across recent settled games, indexed from on-chain history.
+          </p>
+          <div className="stage p-6 sm:p-8 mb-6">
             {leaders.length === 0 ? (
-              <p className="text-[10px] font-bold text-muted uppercase tracking-widest opacity-60">
-                No settled games yet
+              <p className="text-xs font-bold text-muted uppercase tracking-widest py-10 text-center">
+                No settled games yet — be the first name here.
               </p>
             ) : (
-              <ol className="space-y-2">
-                {leaders.slice(0, 5).map((row, index) => (
+              <ol className="space-y-2.5">
+                {leaders.map((row, index) => (
                   <li
                     key={row.player}
-                    className="flex items-center justify-between text-[11px] font-bold"
+                    className="flex items-center justify-between rounded-2xl border border-white/5 bg-white/[0.02] px-5 py-4"
                   >
-                    <span className="flex items-center gap-2">
-                      <span className="text-muted w-4">#{index + 1}</span>
-                      <span className="font-mono text-white/70">
-                        {shortAddress(row.player)}
+                    <span className="flex items-center gap-4">
+                      <span
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black ${
+                          index === 0
+                            ? "bg-amber-300 text-black"
+                            : index === 1
+                              ? "bg-white/80 text-black"
+                              : index === 2
+                                ? "bg-amber-700 text-white"
+                                : "bg-white/5 text-muted"
+                        }`}
+                      >
+                        {index + 1}
+                      </span>
+                      <span className="font-mono text-xs sm:text-sm text-white/80">
+                        {row.player?.slice(0, 8)}…{row.player?.slice(-6)}
                       </span>
                     </span>
                     <span
-                      className={
-                        row.profitStroops >= 0 ? "text-secondary" : "text-amber-300"
-                      }
+                      className={`text-sm font-black ${
+                        row.profitStroops >= 0 ? "text-primary" : "text-amber-300"
+                      }`}
                     >
                       {row.profitStroops >= 0 ? "+" : ""}
                       {Number(fromStroops(row.profitStroops)).toFixed(2)} XLM
@@ -1374,34 +1682,45 @@ const App = () => {
                 ))}
               </ol>
             )}
-          </motion.div>
-
-          {houseCommitStatus === "loading" && (
-            <p className="flex items-center gap-2 text-[10px] font-bold text-muted">
-              <span className="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
-              Checking the house commitment…
-            </p>
-          )}
-
-          {houseCommitStatus === "missing" && (
-            <p className="flex items-start gap-2 text-[10px] font-bold text-amber-300">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              The house has not committed a secret yet, so betting is paused.
-            </p>
-          )}
-        </div>
-      </main>
-
-      <div className="app-main w-full max-w-7xl mx-auto px-4 sm:px-6 pb-10 relative z-10">
-        <FairnessPanel />
-      </div>
-
-      <div
-        id="agent"
-        className="app-agent w-full max-w-7xl mx-auto px-4 sm:px-6 pb-4 relative z-10"
-      >
-        <AgentPanel />
-      </div>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div className="metric">
+              <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
+                Your profit
+              </p>
+              <p className="text-2xl font-black">{stats.profit.toFixed(2)} XLM</p>
+            </div>
+            <div className="metric">
+              <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
+                Your wins
+              </p>
+              <p className="text-2xl font-black">{stats.wins}</p>
+            </div>
+            <div className="metric">
+              <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
+                Jackpot
+              </p>
+              <p className="text-2xl font-black text-amber-300">
+                {Number(fromStroops(jackpot)).toFixed(2)} XLM
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : route === "agent" ? (
+        <section
+          id="page-agent"
+          className="app-main w-full max-w-5xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up"
+        >
+          <AgentPanel />
+        </section>
+      ) : route === "fairness" ? (
+        <section
+          id="page-fairness"
+          className="app-main w-full max-w-5xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up"
+        >
+          <FairnessPanel />
+        </section>
+      ) : null}
 
       <Toasts
         items={toasts}

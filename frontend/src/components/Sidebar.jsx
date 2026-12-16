@@ -17,17 +17,16 @@ import { API_URL } from "../lib/api";
 
 const LINKS = [
   { id: "play", label: "Play", icon: Gamepad2 },
-  { id: "modes", label: "Games", icon: Dices },
+  { id: "games", label: "Games", icon: Dices },
   { id: "feed", label: "Feed", icon: History },
-  { id: "leaderboard", label: "Leaders", icon: Trophy },
+  { id: "leaders", label: "Leaders", icon: Trophy },
   { id: "agent", label: "Agent Mode", icon: Bot },
   { id: "fairness", label: "Fairness", icon: ShieldCheck },
 ];
 
 const short = (value) => (value ? `${value.slice(0, 6)}…${value.slice(-4)}` : "");
 
-const Sidebar = ({ address, onDisconnect, apiUrl = API_URL }) => {
-  const [active, setActive] = useState("play");
+const Sidebar = ({ address, onDisconnect, route = "play", apiUrl = API_URL }) => {
   const [copied, setCopied] = useState(false);
   const [online, setOnline] = useState(null);
 
@@ -40,25 +39,6 @@ const Sidebar = ({ address, onDisconnect, apiUrl = API_URL }) => {
       mounted = false;
     };
   }, [apiUrl]);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return undefined;
-    const ids = ["play", "modes", "feed", "leaderboard", "agent", "fairness"];
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setActive(visible.target.id);
-      },
-      { rootMargin: "-30% 0px -55% 0px", threshold: [0.05, 0.3, 0.6] },
-    );
-    ids.forEach((id) => {
-      const node = document.getElementById(id);
-      if (node) observer.observe(node);
-    });
-    return () => observer.disconnect();
-  }, []);
 
   const copyAddress = async () => {
     try {
@@ -74,7 +54,7 @@ const Sidebar = ({ address, onDisconnect, apiUrl = API_URL }) => {
     <>
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 z-40 w-64 flex-col p-5 border-r border-white/5 bg-[#070c08]/90 backdrop-blur-xl">
-        <a href="#play" className="flex items-center gap-3 px-1 py-2 mb-8">
+        <a href="#/play" className="flex items-center gap-3 px-1 py-2 mb-8">
           <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#c8ff7d] to-[#8ee25a] flex items-center justify-center shadow-[0_0_30px_rgba(142,226,90,0.35)]">
             <Dices className="w-6 h-6 text-[#071008]" />
           </div>
@@ -90,8 +70,9 @@ const Sidebar = ({ address, onDisconnect, apiUrl = API_URL }) => {
           {LINKS.map(({ id, label, icon: Icon }) => (
             <a
               key={id}
-              href={`#${id}`}
-              className={`sidebar-link ${active === id ? "active" : ""}`}
+              href={`#/${id}`}
+              aria-current={route === id ? "page" : undefined}
+              className={`sidebar-link ${route === id ? "active" : ""}`}
             >
               <Icon className="w-4 h-4" />
               {label}
@@ -188,9 +169,10 @@ const Sidebar = ({ address, onDisconnect, apiUrl = API_URL }) => {
         {LINKS.map(({ id, label, icon: Icon }) => (
           <a
             key={id}
-            href={`#${id}`}
+            href={`#/${id}`}
+            aria-current={route === id ? "page" : undefined}
             className={`flex flex-col items-center gap-1 px-2 py-1 rounded-xl text-[8px] font-black uppercase tracking-wider ${
-              active === id ? "text-primary" : "text-muted"
+              route === id ? "text-primary" : "text-muted"
             }`}
           >
             <Icon className="w-4 h-4" />
@@ -198,7 +180,7 @@ const Sidebar = ({ address, onDisconnect, apiUrl = API_URL }) => {
           </a>
         ))}
         <a
-          href="#play"
+          href="#/play"
           aria-label="Home"
           className="flex flex-col items-center gap-1 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-muted"
         >
