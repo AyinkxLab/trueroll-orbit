@@ -86,7 +86,7 @@ const WalletButton = ({ address, onConnect }) => {
       {error && (
         <p
           role="alert"
-          className="text-[10px] font-bold text-rose-400 max-w-[220px] text-right"
+          className="text-[10px] font-bold text-amber-300 max-w-[220px] text-right"
         >
           {error}
         </p>

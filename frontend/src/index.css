@@ -115,15 +115,15 @@ h3 {
 }
 
 .dice-option:hover {
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(184, 242, 109, 0.1);
   border-color: var(--primary);
   transform: translateY(-4px) scale(1.05);
   color: var(--text-main);
-  box-shadow: 0 12px 24px rgba(139, 92, 246, 0.2);
+  box-shadow: 0 12px 24px rgba(184, 242, 109, 0.2);
 }
 
 .dice-option.selected {
-  background: linear-gradient(135deg, var(--primary), #7c3aed);
+  background: linear-gradient(135deg, #c8ff7d, #8ee25a);
   border-color: var(--primary);
   color: white;
   box-shadow: 0 16px 32px var(--primary-glow);
@@ -192,13 +192,13 @@ h3 {
 /* Animations */
 @keyframes pulse-glow {
   0% {
-    box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
+    box-shadow: 0 0 20px rgba(184, 242, 109, 0.2);
   }
   50% {
-    box-shadow: 0 0 40px rgba(139, 92, 246, 0.4);
+    box-shadow: 0 0 40px rgba(184, 242, 109, 0.4);
   }
   100% {
-    box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
+    box-shadow: 0 0 20px rgba(184, 242, 109, 0.2);
   }
 }
 
@@ -410,8 +410,8 @@ h3 {
   box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25);
 }
 .die-rolling {
-  background: rgba(147, 112, 255, 0.18);
-  box-shadow: inset 0 0 0 2px rgba(147, 112, 255, 0.45);
+  background: rgba(184, 242, 109, 0.18);
+  box-shadow: inset 0 0 0 2px rgba(184, 242, 109, 0.45);
   animation: die-tumble 0.75s linear infinite;
   animation-delay: var(--die-delay, 0ms);
 }
@@ -472,7 +472,7 @@ h3 {
   width: 8px;
   height: 14px;
   border-radius: 2px;
-  background: hsl(calc(var(--i) * 37deg) 90% 65%);
+  background: hsl(calc(70deg + var(--i) * 6deg) 88% 62%);
   animation: confetti-burst 1.1s ease-out forwards;
   transform: rotate(calc(var(--i) * 20deg));
 }

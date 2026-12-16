@@ -135,7 +135,7 @@ const Sidebar = ({ address, onDisconnect, apiUrl = API_URL }) => {
                     type="button"
                     onClick={onDisconnect}
                     aria-label="Disconnect wallet"
-                    className="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-white/5 border border-white/10 text-[9px] font-black uppercase tracking-widest hover:border-rose-400/40 hover:text-rose-300"
+                    className="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-white/5 border border-white/10 text-[9px] font-black uppercase tracking-widest hover:border-amber-300/40 hover:text-amber-200"
                   >
                     <LogOut className="w-3 h-3" />
                     Exit

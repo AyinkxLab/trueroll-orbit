@@ -31,3 +31,7 @@ Thumbs.db
 .wrangler/
 .wrangler-tmp/
 .dev.vars
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/

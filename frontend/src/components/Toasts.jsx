@@ -19,7 +19,7 @@ const Toasts = ({ items = [], onDismiss }) => {
               toast.kind === "success"
                 ? "border-primary/30"
                 : toast.kind === "error"
-                  ? "border-rose-400/30"
+                  ? "border-amber-300/30"
                   : "border-white/10"
             }`}
           >
@@ -28,7 +28,7 @@ const Toasts = ({ items = [], onDismiss }) => {
                 toast.kind === "success"
                   ? "text-primary"
                   : toast.kind === "error"
-                    ? "text-rose-400"
+                    ? "text-amber-300"
                     : "text-secondary"
               }`}
             />

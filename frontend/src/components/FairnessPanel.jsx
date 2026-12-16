@@ -87,6 +87,7 @@ const FairnessPanel = () => {
       </div>
 
       <form
+        noValidate
         onSubmit={runVerify}
         className="rounded-2xl border border-primary/15 bg-primary/[0.03] p-5 sm:p-6"
         aria-label="Verify a game"
@@ -137,7 +138,7 @@ const FairnessPanel = () => {
         </button>
 
         {error && (
-          <p role="alert" className="mt-3 text-xs font-bold text-rose-400">
+          <p role="alert" className="mt-3 text-xs font-bold text-amber-300">
             {error}
           </p>
         )}
@@ -147,7 +148,7 @@ const FairnessPanel = () => {
             className={`mt-4 rounded-xl border p-4 text-xs ${
               result.check.ok
                 ? "border-secondary/30 bg-secondary/10 text-secondary"
-                : "border-rose-400/30 bg-rose-400/10 text-rose-300"
+                : "border-amber-300/30 bg-amber-300/10 text-amber-200"
             }`}
           >
             <p className="flex items-center gap-2 font-black mb-1">

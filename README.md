@@ -252,3 +252,34 @@ New here? Filter for [`good first issue`][gfi] — comment on an issue to claim 
 MIT, see [LICENSE](LICENSE).
 
 
+
+## Architecture
+
+```mermaid
+flowchart LR
+  P[Player browser<br/>React + Vite + Varial] -->|place_bet / reveal_player| C[Soroban contract<br/>commit-reveal + escrow]
+  A[x402 Agent CLI<br/>agent/agent.mjs] -->|HTTP 402 USDC ticket| W[Cloudflare Worker<br/>Express API + KV]
+  W -->|read games / build ticket| C
+  P -->|RPC reads| C
+  P -->|stats, feed, leaderboard| W
+  T[Worker cron every 5 min] -->|workflow_dispatch| B[House bot GitHub Action]
+  B -->|reveal_house, settle| C
+```
+
+The contract is the source of truth for bets, secrets and payouts. The Worker only reads chain
+state, serves feed/leaderboard stats and mints non-custodial agent tickets; it never holds player
+keys. The house bot is a distinct key that commits and reveals the house secret.
+
+## Interface and verification tooling
+
+- **Fairness page** in the app: "How fairness works" cards plus a *Verify a game* form. Enter a
+  game ID and the two revealed 32-byte secrets (hex). The browser re-hashes both against
+  `player_commit` / `house_commit` and recomputes the dice from the XOR of the secrets.
+- **Node verifier**: `VERIFY_SOURCE=<funded-testnet-G-address> CONTRACT_ID=<id> node backend/scripts/verify-game.mjs <gameId> <playerSecretHex> <houseSecretHex>`
+  reads `get_game` from testnet RPC and checks the same equations from the command line.
+- **UI shell**: left sidebar (Play, Games, Feed, Leaders, Agent Mode, Fairness), mobile bottom tab
+  bar, wallet status card with copy / explorer / Friendbot / disconnect, live protocol stats bar,
+  daily challenge card, toast notifications, "My games" feed filter, canvas share-card PNG and
+  reduced-motion support.
+- **Submission pack**: `docs/submission.md` holds the DoraHacks Build description and a 2–3 minute
+  demo video script.

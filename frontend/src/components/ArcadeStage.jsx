@@ -205,7 +205,7 @@ const CrashView = ({ rolling, result }) => {
       {result && (
         <>
           <span
-            className={`text-4xl font-black tracking-tighter ${result.won ? "text-secondary" : "text-rose-400"}`}
+            className={`text-4xl font-black tracking-tighter ${result.won ? "text-secondary" : "text-amber-300"}`}
           >
             {crash}×
           </span>
@@ -245,7 +245,7 @@ const MinesView = ({ rolling, result }) => {
               className={`aspect-square rounded-xl flex items-center justify-center text-lg border transition-all ${
                 revealed
                   ? isMine && isPick
-                    ? "bg-rose-500/80 border-rose-300"
+                    ? "bg-amber-400/80 border-amber-200"
                     : isPick
                       ? "bg-secondary text-black border-secondary"
                       : isMine

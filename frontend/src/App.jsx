@@ -1095,7 +1095,7 @@ const App = () => {
                   <button
                     type="button"
                     onClick={stopAuto}
-                    className="ml-1 px-3 py-1 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 uppercase tracking-widest"
+                    className="ml-1 px-3 py-1 rounded-md bg-amber-400/20 text-amber-200 border border-amber-400/30 uppercase tracking-widest"
                   >
                     Stop ({autoLeft} left)
                   </button>
@@ -1112,7 +1112,7 @@ const App = () => {
               </div>
 
               {error && (
-                <p role="alert" className="text-center text-xs font-bold text-rose-400">
+                <p role="alert" className="text-center text-xs font-bold text-amber-300">
                   {error}
                 </p>
               )}
@@ -1188,7 +1188,7 @@ const App = () => {
             </div>
             <div className="flex items-baseline gap-3">
               <span
-                className={`text-5xl font-black tracking-tighter ${stats.profit >= 0 ? "text-white" : "text-rose-500"}`}
+                className={`text-5xl font-black tracking-tighter ${stats.profit >= 0 ? "text-white" : "text-amber-400"}`}
               >
                 {stats.profit >= 0 ? "+" : ""}
                 {stats.profit.toFixed(2)}
@@ -1364,7 +1364,7 @@ const App = () => {
                     </span>
                     <span
                       className={
-                        row.profitStroops >= 0 ? "text-secondary" : "text-rose-400"
+                        row.profitStroops >= 0 ? "text-secondary" : "text-amber-300"
                       }
                     >
                       {row.profitStroops >= 0 ? "+" : ""}
