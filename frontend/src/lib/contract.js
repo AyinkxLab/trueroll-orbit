@@ -208,10 +208,11 @@ export async function placeBetReveal({
   guess,
   betType = 0,
   secret,
+  token = "xlm",
   signTransaction,
 }) {
   const result = await submit(
-    "place_bet_reveal",
+    token === "usdc" ? "place_bet_reveal_usdc" : "place_bet_reveal",
     [
       addressValue(address),
       i128(amountStroops),

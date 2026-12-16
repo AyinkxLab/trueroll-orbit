@@ -1,4 +1,4 @@
-#![no_std]
+﻿#![no_std]
 // The generated token client takes MuxedAddress, so the reference is required.
 #![allow(clippy::needless_borrows_for_generic_args)]
 use soroban_sdk::{
@@ -80,12 +80,14 @@ pub struct Game {
     pub roll_two: u32,
     pub payout: i128,
     pub created_at: u64,
+    pub token: Address,
 }
 
 #[contracttype]
 pub enum DataKey {
     House,
     Token,
+    UsdcToken,
     Game(u64),
     GameCount,
     HouseCommit,
@@ -172,7 +174,18 @@ impl TrueRoll {
         Ok(())
     }
 
-    /// Escrow a bet against the currently published house commitment.
+    /// Register the second accepted token (testnet USDC Soroban asset contract).
+    pub fn set_usdc_token(env: Env, house: Address, token: Address) -> Result<(), DiceError> {
+        house.require_auth();
+        if read_house(&env)? != house {
+            return Err(DiceError::NotHouse);
+        }
+        env.storage().instance().set(&DataKey::UsdcToken, &token);
+        bump_instance(&env);
+        Ok(())
+    }
+
+    /// Escrow a bet in the default token (XLM).
     pub fn place_bet(
         env: Env,
         player: Address,
@@ -181,102 +194,21 @@ impl TrueRoll {
         player_guess: u32,
         player_commit: BytesN<32>,
     ) -> Result<u64, DiceError> {
-        player.require_auth();
+        let token = read_token(&env)?;
+        place_bet_inner(&env, player, bet_amount, bet_type, player_guess, player_commit, token)
+    }
 
-        match bet_type {
-            BET_EXACT => {
-                if !(1..=6).contains(&player_guess) {
-                    return Err(DiceError::InvalidGuess);
-                }
-            }
-            BET_LOW | BET_HIGH => {}
-            BET_SUM => {
-                if !(2..=12).contains(&player_guess) {
-                    return Err(DiceError::InvalidGuess);
-                }
-            }
-            BET_COIN | BET_WAR => {
-                if player_guess > 1 {
-                    return Err(DiceError::InvalidGuess);
-                }
-            }
-            BET_RPS => {
-                if player_guess > 2 {
-                    return Err(DiceError::InvalidGuess);
-                }
-            }
-            BET_PLINKO | BET_WHEEL => {
-                if player_guess != 0 {
-                    return Err(DiceError::InvalidGuess);
-                }
-            }
-            BET_CRASH => {
-                if !(11..=100).contains(&player_guess) {
-                    return Err(DiceError::InvalidGuess);
-                }
-            }
-            BET_MINES => {
-                if !valid_mine_picks(player_guess) {
-                    return Err(DiceError::InvalidGuess);
-                }
-            }
-            BET_LOTTO => {
-                if player_guess >= 100 {
-                    return Err(DiceError::InvalidGuess);
-                }
-            }
-            _ => return Err(DiceError::InvalidBetType),
-        }
-        if bet_amount < MIN_BET {
-            return Err(DiceError::InsufficientBet);
-        }
-        if bet_amount > MAX_BET {
-            return Err(DiceError::BetTooLarge);
-        }
-
-        let house_commit: BytesN<32> = env
-            .storage()
-            .instance()
-            .get(&DataKey::HouseCommit)
-            .ok_or(DiceError::NoHouseCommit)?;
-
-        let token = token::Client::new(&env, &read_token(&env)?);
-        token.transfer(&player, &env.current_contract_address(), &bet_amount);
-
-        let mut count: u64 = env
-            .storage()
-            .instance()
-            .get(&DataKey::GameCount)
-            .unwrap_or(0);
-        count += 1;
-
-        let game = Game {
-            id: count,
-            player: player.clone(),
-            bet_amount,
-            bet_type,
-            player_guess,
-            player_commit,
-            house_commit,
-            status: GameStatus::WaitingForPlayerReveal,
-            roll: 0,
-            roll_two: 0,
-            payout: 0,
-            created_at: env.ledger().timestamp(),
-        };
-        write_game(&env, &game);
-        env.storage().instance().set(&DataKey::GameCount, &count);
-        bump_instance(&env);
-
-        BetPlaced {
-            game_id: count,
-            player,
-            bet_amount,
-            bet_type,
-            player_guess,
-        }
-        .publish(&env);
-        Ok(count)
+    /// Escrow a bet in the registered USDC token.
+    pub fn place_bet_usdc(
+        env: Env,
+        player: Address,
+        bet_amount: i128,
+        bet_type: u32,
+        player_guess: u32,
+        player_commit: BytesN<32>,
+    ) -> Result<u64, DiceError> {
+        let token = read_usdc_token(&env)?;
+        place_bet_inner(&env, player, bet_amount, bet_type, player_guess, player_commit, token)
     }
 
     /// Place a bet and reveal the player secret in one call (one wallet signature).
@@ -297,6 +229,36 @@ impl TrueRoll {
             bet_type,
             player_guess,
             commit,
+        )?;
+        let mut game = read_game(&env, game_id)?;
+        game.status = GameStatus::WaitingForHouseReveal;
+        write_game(&env, &game);
+        env.storage()
+            .persistent()
+            .set(&SecretKey::PlayerSecret(game_id), &player_secret);
+        PlayerRevealed { game_id, player }.publish(&env);
+        Ok(game_id)
+    }
+
+    /// Place and reveal in one call, paying with the registered USDC token.
+    pub fn place_bet_reveal_usdc(
+        env: Env,
+        player: Address,
+        bet_amount: i128,
+        bet_type: u32,
+        player_guess: u32,
+        player_secret: BytesN<32>,
+    ) -> Result<u64, DiceError> {
+        let commit = sha256(&env, &player_secret);
+        let token = read_usdc_token(&env)?;
+        let game_id = place_bet_inner(
+            &env,
+            player.clone(),
+            bet_amount,
+            bet_type,
+            player_guess,
+            commit,
+            token,
         )?;
         let mut game = read_game(&env, game_id)?;
         game.status = GameStatus::WaitingForHouseReveal;
@@ -549,7 +511,7 @@ impl TrueRoll {
         env.storage().instance().set(&DataKey::Jackpot, &jackpot);
 
         if payout > 0 {
-            let token = token::Client::new(&env, &read_token(&env)?);
+            let token = token::Client::new(&env, &game.token);
             token.transfer(&env.current_contract_address(), &game.player, &payout);
         }
 
@@ -588,7 +550,7 @@ impl TrueRoll {
             return Err(DiceError::NotExpired);
         }
 
-        let token = token::Client::new(&env, &read_token(&env)?);
+        let token = token::Client::new(&env, &game.token);
         token.transfer(
             &env.current_contract_address(),
             &game.player,
@@ -625,6 +587,10 @@ impl TrueRoll {
 
     pub fn get_token(env: Env) -> Result<Address, DiceError> {
         read_token(&env)
+    }
+
+    pub fn get_usdc_token(env: Env) -> Option<Address> {
+        env.storage().instance().get(&DataKey::UsdcToken)
     }
 
     pub fn get_house_commit(env: Env) -> Option<BytesN<32>> {
@@ -673,6 +639,116 @@ fn read_token(env: &Env) -> Result<Address, DiceError> {
         .instance()
         .get(&DataKey::Token)
         .ok_or(DiceError::NotInitialized)
+}
+
+fn read_usdc_token(env: &Env) -> Result<Address, DiceError> {
+    env.storage()
+        .instance()
+        .get(&DataKey::UsdcToken)
+        .ok_or(DiceError::NotInitialized)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn place_bet_inner(
+    env: &Env,
+    player: Address,
+    bet_amount: i128,
+    bet_type: u32,
+    player_guess: u32,
+    player_commit: BytesN<32>,
+    token_address: Address,
+) -> Result<u64, DiceError> {
+    player.require_auth();
+    match bet_type {
+        BET_EXACT => {
+            if !(1..=6).contains(&player_guess) {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        BET_LOW | BET_HIGH => {}
+        BET_SUM => {
+            if !(2..=12).contains(&player_guess) {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        BET_COIN | BET_WAR => {
+            if player_guess > 1 {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        BET_RPS => {
+            if player_guess > 2 {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        BET_PLINKO | BET_WHEEL => {
+            if player_guess != 0 {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        BET_CRASH => {
+            if !(11..=100).contains(&player_guess) {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        BET_MINES => {
+            if !valid_mine_picks(player_guess) {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        BET_LOTTO => {
+            if player_guess >= 100 {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        _ => return Err(DiceError::InvalidBetType),
+    }
+    if bet_amount < MIN_BET {
+        return Err(DiceError::InsufficientBet);
+    }
+    if bet_amount > MAX_BET {
+        return Err(DiceError::BetTooLarge);
+    }
+    let house_commit: BytesN<32> = env
+        .storage()
+        .instance()
+        .get(&DataKey::HouseCommit)
+        .ok_or(DiceError::NoHouseCommit)?;
+    let token = token::Client::new(env, &token_address);
+    token.transfer(&player, &env.current_contract_address(), &bet_amount);
+    let mut count: u64 = env
+        .storage()
+        .instance()
+        .get(&DataKey::GameCount)
+        .unwrap_or(0);
+    count += 1;
+    let game = Game {
+        id: count,
+        player: player.clone(),
+        bet_amount,
+        bet_type,
+        player_guess,
+        player_commit,
+        house_commit,
+        status: GameStatus::WaitingForPlayerReveal,
+        roll: 0,
+        roll_two: 0,
+        payout: 0,
+        created_at: env.ledger().timestamp(),
+        token: token_address,
+    };
+    write_game(env, &game);
+    env.storage().instance().set(&DataKey::GameCount, &count);
+    bump_instance(env);
+    BetPlaced {
+        game_id: count,
+        player,
+        bet_amount,
+        bet_type,
+        player_guess,
+    }
+    .publish(env);
+    Ok(count)
 }
 
 fn read_game(env: &Env, game_id: u64) -> Result<Game, DiceError> {

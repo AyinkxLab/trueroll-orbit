@@ -196,6 +196,7 @@ const App = () => {
   const [copied, setCopied] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [demoMode, setDemoMode] = useState(false);
+  const [token, setToken] = useState("xlm");
   const [feedFilter, setFeedFilter] = useState("all");
   const [route, setRoute] = useState(parseRoute);
   const toastIdRef = useRef(0);
@@ -467,6 +468,7 @@ const App = () => {
       guess: effectiveGuess,
       betType: MODES[mode].id,
       secret,
+      token,
       signTransaction: signWithNetworkCheck,
     });
     if (!gameId) throw new Error("The contract did not return a game id.");
@@ -936,7 +938,7 @@ const App = () => {
                     {game.status === "Refunded"
                       ? "Refunded"
                       : result.won
-                        ? `Winner! +${formatXlm(result.payout)} XLM`
+                        ? `Winner! +${formatXlm(result.payout)} ${token === "usdc" ? "USDC" : "XLM"}`
                         : "Try again"}
                   </motion.div>
                 )}
@@ -1147,13 +1149,35 @@ const App = () => {
               <div className="w-full max-w-xl space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                   <div className="metric">
-                    <div className="text-[10px] font-black text-muted uppercase tracking-widest mb-3">
-                      Bet Amount
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="text-[10px] font-black text-muted uppercase tracking-widest">
+                        Bet Amount
+                      </div>
+                      <div className="flex gap-1" role="group" aria-label="Bet token">
+                        {["xlm", "usdc"].map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            disabled={isRolling || isAuto}
+                            onClick={() => setToken(t)}
+                            aria-pressed={token === t}
+                            className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border ${
+                              token === t
+                                ? "bg-primary text-[#071008] border-primary"
+                                : "bg-white/5 border-white/10 text-muted hover:text-white"
+                            }`}
+                          >
+                            {t}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <span className="text-3xl md:text-4xl font-black tracking-tighter">
                         {betAmount}{" "}
-                        <span className="text-sm font-bold text-muted">XLM</span>
+                        <span className="text-sm font-bold text-muted">
+                          {token === "usdc" ? "USDC" : "XLM"}
+                        </span>
                       </span>
                       <div className="flex gap-2">
                         {[10, 25, 50, 100].map((v) => (
@@ -1181,7 +1205,9 @@ const App = () => {
                       <span className="text-3xl md:text-4xl font-black text-primary tracking-tighter">
                         {formatXlm(potential)}
                       </span>
-                      <span className="text-sm font-bold text-muted">XLM</span>
+                      <span className="text-sm font-bold text-muted">
+                        {token === "usdc" ? "USDC" : "XLM"}
+                      </span>
                     </div>
                     <div className="text-[10px] text-secondary font-medium mt-1">
                       {isUpToMode(mode) ? "up to " : ""}
@@ -1214,11 +1240,11 @@ const App = () => {
                   ) : address || demoMode ? (
                     selectionValid ? (
                       demoMode ? (
-                        `DEMO ROLL FOR ${formatXlm(potential)} XLM`
+                        `DEMO ROLL FOR ${formatXlm(potential)} ${token === "usdc" ? "USDC" : "XLM"}`
                       ) : houseCommitStatus === "loading" ? (
                         "CHECKING THE HOUSE COMMITMENT…"
                       ) : houseCommit ? (
-                        `ROLL FOR ${formatXlm(potential)} XLM`
+                        `ROLL FOR ${formatXlm(potential)} ${token === "usdc" ? "USDC" : "XLM"}`
                       ) : (
                         "HOUSE IS NOT COMMITTED YET"
                       )
@@ -1354,7 +1380,9 @@ const App = () => {
                   {stats.profit >= 0 ? "+" : ""}
                   {stats.profit.toFixed(2)}
                 </span>
-                <span className="text-sm font-bold text-muted">XLM</span>
+                <span className="text-sm font-bold text-muted">
+                  {token === "usdc" ? "USDC" : "XLM"}
+                </span>
               </div>
               <p className="text-[10px] text-muted font-medium mt-2">
                 {stats.wins} win{stats.wins === 1 ? "" : "s"} from {settled.length}{" "}
