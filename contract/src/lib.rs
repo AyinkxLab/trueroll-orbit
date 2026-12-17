@@ -589,9 +589,9 @@ impl TrueRoll {
                 } else if guess == 38 {
                     spin != 0 && !red
                 } else if guess == 39 {
-                    spin != 0 && spin % 2 == 0
+                    spin != 0 && spin.is_multiple_of(2)
                 } else if guess == 40 {
-                    spin != 0 && spin % 2 == 1
+                    spin != 0 && !spin.is_multiple_of(2)
                 } else if guess == 41 {
                     (1..=18).contains(&spin)
                 } else if guess == 42 {
