@@ -110,7 +110,9 @@ describe("arcade modes", () => {
     expect(payoutMultiplier("wheel")).toBe(3);
     expect(payoutMultiplier("crash", 25)).toBe(2.5);
     expect(payoutMultiplier("mines")).toBe(1.9);
-    expect(payoutMultiplier("lotto")).toBe(90);
+    expect(payoutMultiplier("lotto")).toBe(200);
+    expect(payoutMultiplier("roulette", 17)).toBe(36);
+    expect(payoutMultiplier("roulette", 37)).toBe(2);
   });
 
   it("packs three mine tiles into a single u32", () => {

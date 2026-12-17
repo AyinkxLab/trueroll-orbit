@@ -81,6 +81,8 @@ class ContractService {
       payout: Number(raw.payout),
       createdAt: Number(raw.created_at),
       token: raw.token || "",
+      picks: (raw.picks || []).map(Number),
+      draws: (raw.draws || []).map(Number),
     };
   }
 

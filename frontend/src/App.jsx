@@ -38,6 +38,8 @@ import {
   MODES,
   MODE_KEYS,
   RPS_MOVES,
+  ROULETTE_OUTSIDE,
+  ROULETTE_RED,
   WAR_SIDES,
   describeGame,
   describeOutcome,
@@ -123,6 +125,8 @@ const FEED_ICONS = {
   9: "🚀",
   10: "💣",
   11: "🎱",
+  12: "🎯",
+  13: "🎱",
 };
 
 const readHistory = () => {
@@ -149,7 +153,11 @@ const modeLabel = (item) => {
   if (key === "war") return `WAR ${WAR_SIDES[item.playerGuess] ?? ""}`;
   if (key === "rps") return `RPS ${RPS_MOVES[item.playerGuess] ?? ""}`;
   if (key === "crash") return `CRASH ${(item.playerGuess / 10).toFixed(1)}×`;
-  if (key === "lotto") return `LOTTO ${item.playerGuess}`;
+  if (key === "lotto") return `LUCKY ${item.roll} HIT${item.roll === 1 ? "" : "S"}`;
+  if (key === "roulette") {
+    if (item.playerGuess <= 36) return `ROULETTE ${item.playerGuess}`;
+    return `ROULETTE ${ROULETTE_OUTSIDE.find((o) => o.value === item.playerGuess)?.label ?? ""}`.toUpperCase();
+  }
   return (MODES[key]?.label ?? "GAME").toUpperCase();
 };
 
@@ -170,7 +178,9 @@ const selectionPrompt = (mode, mineCount) => {
     case "mines":
       return `↓ Pick 3 tiles (${mineCount}/3 selected)`;
     case "lotto":
-      return "↓ Pick a number from 0 to 99 to continue";
+      return "↓ Pick 1 to 5 numbers from 0 to 99 to continue";
+    case "roulette":
+      return "↓ Pick a roulette number or an outside bet to continue";
     default:
       return "";
   }
@@ -182,6 +192,8 @@ const App = () => {
   const [mode, setMode] = useState("exact");
   const [guess, setGuess] = useState(null);
   const [minePicks, setMinePicks] = useState([]);
+  const [luckyPicks, setLuckyPicks] = useState([]);
+  const [luckyInput, setLuckyInput] = useState("");
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState("");
   const [game, setGame] = useState(null);
@@ -404,7 +416,30 @@ const App = () => {
     setMode(next);
     setGuess(null);
     setMinePicks([]);
+    setLuckyPicks([]);
+    setLuckyInput("");
     setError("");
+  };
+
+  const addLuckyPick = () => {
+    if (isRolling || isAuto) return;
+    const value = Number.parseInt(luckyInput, 10);
+    if (!Number.isInteger(value) || value < 0 || value > 99) return;
+    if (luckyPicks.includes(value) || luckyPicks.length >= 5) return;
+    setLuckyPicks((prev) => [...prev, value].sort((a, b) => a - b));
+    setLuckyInput("");
+    setError("");
+  };
+
+  const toggleLuckyPick = (value) => {
+    if (isRolling || isAuto) return;
+    setLuckyPicks((prev) =>
+      prev.includes(value)
+        ? prev.filter((item) => item !== value)
+        : prev.length < 5
+          ? [...prev, value].sort((a, b) => a - b)
+          : prev,
+    );
   };
 
   const toggleMinePick = (tile) => {
@@ -418,10 +453,15 @@ const App = () => {
 
   const selectionValid =
     NO_GUESS_MODES.includes(mode) ||
-    (mode === "mines" ? minePicks.length === 3 : guess !== null);
+    (mode === "mines"
+      ? minePicks.length === 3
+      : mode === "lotto"
+        ? luckyPicks.length >= 1 && luckyPicks.length <= 5
+        : guess !== null);
   const effectiveGuess = (() => {
     if (NO_GUESS_MODES.includes(mode)) return 0;
     if (mode === "mines") return packMinePicks(minePicks);
+    if (mode === "lotto") return luckyPicks.length;
     return guess ?? 0;
   })();
   const multiplier = payoutMultiplier(mode, effectiveGuess);
@@ -439,6 +479,7 @@ const App = () => {
         betType: MODES[mode].id,
         guess: effectiveGuess,
         betAmount: toStroops(betAmount),
+        picks: mode === "lotto" ? luckyPicks : [],
       });
       setGame(next);
       setPhase("idle");
@@ -469,6 +510,7 @@ const App = () => {
       amountStroops: toStroops(betAmount),
       guess: effectiveGuess,
       betType: MODES[mode].id,
+      picks: mode === "lotto" ? luckyPicks : [],
       secret,
       token,
       signTransaction: signWithNetworkCheck,
@@ -601,6 +643,9 @@ const App = () => {
           rollTwo: game.rollTwo ?? 0,
           betType: game.betType ?? 0,
           playerGuess: game.playerGuess ?? 0,
+          picks: game.picks ?? [],
+          draws: game.draws ?? [],
+          betAmount: game.betAmount ?? 0,
           won: game.payout > 0,
           payout: fromStroops(game.payout),
         }
@@ -1111,38 +1156,172 @@ const App = () => {
               )}
 
               {mode === "lotto" && (
-                <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
-                  <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted">
-                    Your number
+                <div className="w-full max-w-xl mb-10 space-y-4">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
                     <input
                       type="number"
                       min={0}
                       max={99}
-                      value={guess ?? ""}
-                      disabled={isRolling || isAuto}
-                      onChange={(event) => {
-                        const raw = event.target.value;
-                        if (raw === "") {
-                          setGuess(null);
-                          return;
+                      value={luckyInput}
+                      disabled={isRolling || isAuto || luckyPicks.length >= 5}
+                      onChange={(event) =>
+                        setLuckyInput(
+                          event.target.value.replace(/[^0-9]/g, "").slice(0, 2),
+                        )
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          addLuckyPick();
                         }
-                        const value = Number.parseInt(raw, 10);
-                        setGuess(
-                          Number.isNaN(value) ? null : Math.max(0, Math.min(99, value)),
-                        );
                       }}
+                      placeholder="0-99"
                       aria-label="Lucky number from 0 to 99"
                       className="w-24 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white font-black text-center focus-visible"
                     />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={isRolling || isAuto}
-                    onClick={() => setGuess(Math.floor(Math.random() * 100))}
-                    className="px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-white/5 border border-white/10 text-secondary hover:border-white/30"
+                    <button
+                      type="button"
+                      disabled={isRolling || isAuto || luckyPicks.length >= 5}
+                      onClick={addLuckyPick}
+                      className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-primary/15 border border-primary/30 text-primary hover:bg-primary/25 disabled:opacity-40"
+                    >
+                      Add number
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isRolling || isAuto}
+                      onClick={() => {
+                        const picked = new Set();
+                        while (picked.size < 5)
+                          picked.add(Math.floor(Math.random() * 100));
+                        setLuckyPicks([...picked].sort((a, b) => a - b));
+                        setLuckyInput("");
+                      }}
+                      className="px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-white/5 border border-white/10 text-secondary hover:border-white/30"
+                    >
+                      Quick pick 5
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-2 min-h-[2.5rem]">
+                    {luckyPicks.length === 0 ? (
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
+                        Pick 1 to 5 different numbers
+                      </p>
+                    ) : (
+                      luckyPicks.map((pick) => (
+                        <button
+                          key={pick}
+                          type="button"
+                          disabled={isRolling || isAuto}
+                          onClick={() => toggleLuckyPick(pick)}
+                          aria-label={`Remove number ${pick}`}
+                          className="px-3 py-2 rounded-full bg-primary text-[#071008] text-xs font-black border border-primary"
+                        >
+                          {pick} ✕
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5">
+                    {[...Array(100).keys()].map((num) => {
+                      const active = luckyPicks.includes(num);
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          disabled={isRolling || isAuto}
+                          onClick={() => toggleLuckyPick(num)}
+                          aria-pressed={active}
+                          aria-label={`Number ${num}`}
+                          className={`py-1.5 rounded-lg text-[10px] font-black border transition-all ${
+                            active
+                              ? "bg-primary text-[#071008] border-primary"
+                              : "bg-white/5 border-white/5 text-white/60 hover:border-primary/40"
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted">
+                    {luckyPicks.length}/5 picked • matches pay 1→2×, 2→5×, 3→20×, 4→80×,
+                    5→200×
+                  </p>
+                </div>
+              )}
+
+              {mode === "roulette" && (
+                <div className="w-full max-w-2xl mb-10 space-y-4">
+                  <div
+                    className="flex flex-wrap justify-center gap-2"
+                    role="group"
+                    aria-label="Roulette outside bets"
                   >
-                    Random pick
-                  </button>
+                    {ROULETTE_OUTSIDE.map(({ value, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        disabled={isRolling || isAuto}
+                        aria-pressed={guess === value}
+                        onClick={() => {
+                          setGuess(value);
+                          setError("");
+                        }}
+                        className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${
+                          guess === value
+                            ? "bg-primary text-[#071008] border-primary"
+                            : "bg-white/5 border-white/10 text-white/80 hover:border-primary/40"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div
+                    className="grid grid-cols-6 sm:grid-cols-8 gap-1.5"
+                    role="radiogroup"
+                    aria-label="Roulette numbers 0 to 36"
+                  >
+                    {[...Array(37).keys()].map((num) => {
+                      const red = ROULETTE_RED.includes(num);
+                      const active = guess === num;
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          aria-label={`Roulette number ${num}`}
+                          disabled={isRolling || isAuto}
+                          onClick={() => {
+                            setGuess(num);
+                            setError("");
+                          }}
+                          className={`py-2 rounded-lg text-xs font-black border transition-all ${
+                            active
+                              ? "ring-2 ring-primary ring-offset-2 ring-offset-[#060a07] border-primary"
+                              : "border-white/10"
+                          } ${
+                            num === 0
+                              ? "bg-emerald-600/70 text-white"
+                              : red
+                                ? "bg-red-600/70 text-white"
+                                : "bg-neutral-900 text-white"
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted">
+                    {guess === null
+                      ? "Pick a number (pays 36×) or an outside bet (pays 2×)"
+                      : guess <= 36
+                        ? `Number ${guess} — pays 36× if the ball lands on it`
+                        : `${ROULETTE_OUTSIDE.find((o) => o.value === guess)?.label} — pays 2×`}
+                  </p>
                 </div>
               )}
 

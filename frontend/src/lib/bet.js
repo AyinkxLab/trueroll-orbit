@@ -82,12 +82,19 @@ export const MODES = {
     group: "arcade",
     how: "Pick 3 tiles from the 5×5 board. Five mines are hidden — if all three of your tiles are safe you win 1.9×; hit any mine and the stake is gone.",
   },
-  lotto: {
-    id: 11,
-    label: "Lucky 100",
-    hint: "Pick a number from 0 to 99 — pays 90×",
+  roulette: {
+    id: 12,
+    label: "Roulette",
+    hint: "European roulette: straight numbers pay 36x, outside bets pay 2x",
     group: "arcade",
-    how: "Pick a number from 0 to 99 (or hit Random). One number is drawn — match it and win 90× your bet.",
+    how: "Pick one number 0-36 (pays 36x) or an outside bet: Red, Black, Even, Odd, 1-18 or 19-36 (pays 2x). One spin from 0 to 36 decides it; 0 loses outside bets.",
+  },
+  lotto: {
+    id: 13,
+    label: "Lucky 100",
+    hint: "Pick 1-5 numbers 0-99; 5 drawn numbers pay by matches (up to 200x)",
+    group: "arcade",
+    how: "Choose between 1 and 5 different numbers from 0 to 99. Five numbers are drawn; each match pays more: 1 match 2x, 2 matches 5x, 3 matches 20x, 4 matches 80x, all 5 matches 200x the bet.",
   },
 };
 
@@ -115,6 +122,18 @@ export const WHEEL_MULTIPLIERS = [0, 1.5, 0, 2, 1.2, 0, 3, 0, 1.2, 0, 3, 0];
 export const COIN_SIDES = ["Heads", "Tails"];
 export const WAR_SIDES = ["Lower", "Higher"];
 export const RPS_MOVES = ["Rock", "Paper", "Scissors"];
+export const LUCKY_MULTIPLIERS = [0, 2, 5, 20, 80, 200];
+export const ROULETTE_RED = [
+  1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36,
+];
+export const ROULETTE_OUTSIDE = [
+  { value: 37, label: "Red" },
+  { value: 38, label: "Black" },
+  { value: 39, label: "Even" },
+  { value: 40, label: "Odd" },
+  { value: 41, label: "1-18" },
+  { value: 42, label: "19-36" },
+];
 export const CRASH_TARGETS = [
   { value: 15, multiplier: 1.5 },
   { value: 20, multiplier: 2 },
@@ -149,14 +168,17 @@ export function payoutMultiplier(mode, guess) {
     case "crash":
       return Number(guess) > 0 ? Number(guess) / 10 : 0;
     case "lotto":
-      return 90;
+      return 200;
+    case "roulette":
+      return Number(guess) <= 36 ? 36 : 2;
     default:
       return PAYOUT_MULTIPLIER;
   }
 }
 
-/** Whether the top payout is only a cap (Plinko, Wheel). */
-export const isUpToMode = (mode) => mode === "plinko" || mode === "wheel";
+/** Whether the top payout is only a cap (Plinko, Wheel, Lucky 100 multi-pick). */
+export const isUpToMode = (mode) =>
+  mode === "plinko" || mode === "wheel" || mode === "lotto";
 
 /** Human-readable outcome for a settled game, shared by the screen reader and share card. */
 export function describeOutcome(game) {
@@ -192,6 +214,16 @@ export function describeOutcome(game) {
     }
     case 11:
       return `The lucky number drawn was ${game.roll}`;
+    case 12: {
+      const red = ROULETTE_RED.includes(game.roll);
+      return `Roulette spin landed on ${game.roll} ${game.roll === 0 ? "Green" : red ? "Red" : "Black"}`;
+    }
+    case 13: {
+      const mine = game.roll;
+      const picks = game.picks || [];
+      const draws = game.draws || [];
+      return `You picked ${picks.join(", ")}; drawn ${draws.join(", ")} — ${mine} match${mine === 1 ? "" : "es"}`;
+    }
     default:
       return `The die rolled ${game.roll}`;
   }

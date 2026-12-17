@@ -98,6 +98,8 @@ export function normalizeGame(raw) {
     payout: Number(raw.payout),
     createdAt: Number(raw.created_at),
     token: raw.token || "",
+    picks: (raw.picks || []).map(Number),
+    draws: (raw.draws || []).map(Number),
   };
 }
 
@@ -214,17 +216,32 @@ export async function placeBetReveal({
   betType = 0,
   secret,
   token = "xlm",
+  picks = [],
   signTransaction,
 }) {
+  const lucky = betType === 13;
   const result = await submit(
-    token === "usdc" ? "place_bet_reveal_usdc" : "place_bet_reveal",
-    [
-      addressValue(address),
-      i128(amountStroops),
-      u32(betType),
-      u32(guess),
-      bytes32(secret),
-    ],
+    lucky
+      ? token === "usdc"
+        ? "place_bet_reveal_lucky_usdc"
+        : "place_bet_reveal_lucky"
+      : token === "usdc"
+        ? "place_bet_reveal_usdc"
+        : "place_bet_reveal",
+    lucky
+      ? [
+          addressValue(address),
+          i128(amountStroops),
+          xdr.ScVal.scvVec(picks.map((pick) => u32(pick))),
+          bytes32(secret),
+        ]
+      : [
+          addressValue(address),
+          i128(amountStroops),
+          u32(betType),
+          u32(guess),
+          bytes32(secret),
+        ],
     address,
     signTransaction,
   );

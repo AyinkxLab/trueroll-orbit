@@ -151,7 +151,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Testnet deployment
 
-- Contract: `CA6LTSRFAEK5VUTM3NC2D6MV3RR3OHEDMHRKOOZM6YXBJDOYKQ7ADK73` (testnet, fresh deployment
+- Contract: `CA5H6HPKZVCC6QZOFNYLNHC2KWHMRDQYCWNWCENHH4757S7MGEFGKNUF` (testnet, fresh deployment
   funded with 5000 XLM; the house bot committed at `GAQRRAKBRBWH23QFE7ZZKWU4Z2MQVG4QZ7DWG44Q2VUCBS7ZQFYTWZRT`).
 - API: <https://trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
   `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`).
@@ -329,7 +329,7 @@ Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery
 
 ## Verified on testnet
 
-> The table and jackpot proof below were captured on the previous build `CB726KU5GGSPEILN3X2CCVBKL5NXDULOGL2Y4QBEC7F2KL6PGMUCJJBB` (identical payout rules). The current contract `CA6LTSRFAEK5VUTM3NC2D6MV3RR3OHEDMHRKOOZM6YXBJDOYKQ7ADK73` adds one-signature `place_bet_reveal`; its first verified round settled immediately: `place_bet_reveal` tx `8e92332c5b3340781705a1833d8424935dfeb1e3c6e406479e5b8bdf76e7be56`, house settle txs `2a3ddfa16fa5a2d4d5135406d48ab84ff522bff51b736088657a98e20ff2ade8`, `303931dc175c8c8931499dd54aa552892dcd38fab6600ddac3e9b5453ab64eb3`.
+> The table and jackpot proof below were captured on the previous build `CB726KU5GGSPEILN3X2CCVBKL5NXDULOGL2Y4QBEC7F2KL6PGMUCJJBB` (identical payout rules). The current contract `CA5H6HPKZVCC6QZOFNYLNHC2KWHMRDQYCWNWCENHH4757S7MGEFGKNUF` adds one-signature `place_bet_reveal`; its first verified round settled immediately: `place_bet_reveal` tx `8e92332c5b3340781705a1833d8424935dfeb1e3c6e406479e5b8bdf76e7be56`, house settle txs `2a3ddfa16fa5a2d4d5135406d48ab84ff522bff51b736088657a98e20ff2ade8`, `303931dc175c8c8931499dd54aa552892dcd38fab6600ddac3e9b5453ab64eb3`.
 
 Captured on 2026-12-16 by `backend/scripts/prove-testnet.mjs`; raw data in `docs/proof.json` and `docs/proof-jackpot.json`. All transactions are on Stellar Testnet and can be opened at
 `https://stellar.expert/explorer/testnet/tx/<hash>`.

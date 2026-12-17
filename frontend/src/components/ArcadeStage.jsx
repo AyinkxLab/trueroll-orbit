@@ -474,7 +474,7 @@ const MinesView = ({ rolling, result }) => {
 };
 
 /* ── Lucky 100 lottery ─────────────────────────────────────────────── */
-const LottoView = ({ rolling, result }) => {
+const _LottoView = ({ rolling, result }) => {
   if (rolling) {
     return (
       <Pending label="Drawing the lucky number…">
@@ -525,6 +525,78 @@ const LottoView = ({ rolling, result }) => {
   );
 };
 
+const RouletteView = ({ rolling, result }) => {
+  const reds = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+  const spin = result?.roll ?? 0;
+  const tone =
+    spin === 0 ? "bg-emerald-600" : reds.includes(spin) ? "bg-red-600" : "bg-neutral-900";
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <div
+        className={`w-32 h-32 rounded-full border-4 border-white/20 flex items-center justify-center text-5xl font-black shadow-[0_18px_50px_rgba(0,0,0,0.5)] ${
+          rolling
+            ? "animate-spin border-dashed bg-white/10 text-white/40"
+            : `${tone} text-white`
+        }`}
+      >
+        {rolling ? "?" : result ? spin : "?"}
+      </div>
+      <p className="text-[10px] font-black uppercase tracking-[0.24em] text-muted">
+        {rolling
+          ? "Spinning the wheel…"
+          : result
+            ? `Roulette · ${spin}`
+            : "Place your bet to spin"}
+      </p>
+    </div>
+  );
+};
+
+const LuckyView = ({ rolling, result }) => {
+  const draws = result?.draws ?? [];
+  const picks = result?.picks ?? [];
+  return (
+    <div className="flex flex-col items-center gap-5">
+      <div className="flex flex-wrap justify-center gap-2">
+        {rolling || !result
+          ? [0, 1, 2, 3, 4].map((i) => (
+              <span
+                key={i}
+                className="w-12 h-12 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-xl font-black text-white/40 animate-pulse"
+                style={{ animationDelay: `${i * 120}ms` }}
+              >
+                ?
+              </span>
+            ))
+          : draws.map((num, i) => {
+              const hit = picks.includes(num);
+              return (
+                <motion.span
+                  key={`${num}-${i}`}
+                  initial={{ y: -40, scale: 0.5, opacity: 0 }}
+                  animate={{ y: 0, scale: 1, opacity: 1 }}
+                  transition={{ delay: i * 0.1, type: "spring", bounce: 0.45 }}
+                  className={`w-13 h-13 w-[3.25rem] h-[3.25rem] rounded-full flex items-center justify-center text-xl font-black ${
+                    hit
+                      ? "bg-primary text-[#071008] shadow-[0_0_24px_rgba(184,242,109,0.55)]"
+                      : "bg-white/10 text-white/60"
+                  }`}
+                >
+                  {num}
+                </motion.span>
+              );
+            })}
+      </div>
+      {result && (
+        <p className="text-[10px] font-black uppercase tracking-[0.24em] text-primary">
+          {result.roll} match{result.roll === 1 ? "" : "es"} · your picks{" "}
+          {picks.join(", ")}
+        </p>
+      )}
+    </div>
+  );
+};
+
 const VIEWS = {
   coin: CoinView,
   war: WarView,
@@ -533,7 +605,8 @@ const VIEWS = {
   wheel: WheelView,
   crash: CrashView,
   mines: MinesView,
-  lotto: LottoView,
+  lotto: LuckyView,
+  roulette: RouletteView,
 };
 
 /** Result stage for the arcade modes (the dice modes keep using DiceRoller). */

@@ -3,7 +3,7 @@
 #![allow(clippy::needless_borrows_for_generic_args)]
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Bytes,
-    BytesN, Env,
+    BytesN, Env, Vec,
 };
 
 /// Minimum bet, in stroops. 0.1 XLM.
@@ -29,6 +29,10 @@ pub const BET_WHEEL: u32 = 8;
 pub const BET_CRASH: u32 = 9;
 pub const BET_MINES: u32 = 10;
 pub const BET_LOTTO: u32 = 11;
+pub const BET_ROULETTE: u32 = 12;
+pub const BET_LUCKY: u32 = 13;
+/// Lucky 100 multi-pick payout multipliers by number of matches (0..=5).
+pub const LUCKY_MULTIPLIERS: [i128; 6] = [0, 2, 5, 20, 80, 200];
 /// A player may reclaim an unsettled bet after this long.
 pub const REFUND_DELAY_SECS: u64 = 86_400;
 const TTL_THRESHOLD: u32 = 17_280; // ~1 day
@@ -81,6 +85,8 @@ pub struct Game {
     pub payout: i128,
     pub created_at: u64,
     pub token: Address,
+    pub picks: Vec<u32>,
+    pub draws: Vec<u32>,
 }
 
 #[contracttype]
@@ -286,6 +292,66 @@ impl TrueRoll {
         Ok(game_id)
     }
 
+    /// Lucky 100 multi-pick: pick 1-5 distinct numbers from 0..99, one signature.
+    pub fn place_bet_reveal_lucky(
+        env: Env,
+        player: Address,
+        bet_amount: i128,
+        picks: Vec<u32>,
+        player_secret: BytesN<32>,
+    ) -> Result<u64, DiceError> {
+        let commit = sha256(&env, &player_secret);
+        let token = read_token(&env)?;
+        let game_id = place_bet_with_picks(
+            &env,
+            player.clone(),
+            bet_amount,
+            BET_LUCKY,
+            picks.len(),
+            commit,
+            token,
+            picks,
+        )?;
+        let mut game = read_game(&env, game_id)?;
+        game.status = GameStatus::WaitingForHouseReveal;
+        write_game(&env, &game);
+        env.storage()
+            .persistent()
+            .set(&SecretKey::PlayerSecret(game_id), &player_secret);
+        PlayerRevealed { game_id, player }.publish(&env);
+        Ok(game_id)
+    }
+
+    /// Lucky 100 multi-pick paid in the registered USDC token, one signature.
+    pub fn place_bet_reveal_lucky_usdc(
+        env: Env,
+        player: Address,
+        bet_amount: i128,
+        picks: Vec<u32>,
+        player_secret: BytesN<32>,
+    ) -> Result<u64, DiceError> {
+        let commit = sha256(&env, &player_secret);
+        let token = read_usdc_token(&env)?;
+        let game_id = place_bet_with_picks(
+            &env,
+            player.clone(),
+            bet_amount,
+            BET_LUCKY,
+            picks.len(),
+            commit,
+            token,
+            picks,
+        )?;
+        let mut game = read_game(&env, game_id)?;
+        game.status = GameStatus::WaitingForHouseReveal;
+        write_game(&env, &game);
+        env.storage()
+            .persistent()
+            .set(&SecretKey::PlayerSecret(game_id), &player_secret);
+        PlayerRevealed { game_id, player }.publish(&env);
+        Ok(game_id)
+    }
+
     /// The player proves their secret matches the bet commitment.
     pub fn reveal_player(
         env: Env,
@@ -351,6 +417,7 @@ impl TrueRoll {
         let mut roll = d1;
         let mut roll_two = d2;
         let mut is_push = false;
+        let mut draws: Vec<u32> = Vec::new(&env);
         let (mut payout, won) = match game.bet_type {
             BET_EXACT => (
                 if d1 == game.player_guess {
@@ -490,6 +557,92 @@ impl TrueRoll {
                     (0, false)
                 }
             }
+            BET_ROULETTE => {
+                let spin = seed_u32(&seed, 8) % 37;
+                roll = spin;
+                roll_two = 0;
+                let guess = game.player_guess;
+                let red = matches!(
+                    spin,
+                    1 | 3
+                        | 5
+                        | 7
+                        | 9
+                        | 12
+                        | 14
+                        | 16
+                        | 18
+                        | 19
+                        | 21
+                        | 23
+                        | 25
+                        | 27
+                        | 30
+                        | 32
+                        | 34
+                        | 36
+                );
+                let won_bet = if guess <= 36 {
+                    spin == guess
+                } else if guess == 37 {
+                    red
+                } else if guess == 38 {
+                    spin != 0 && !red
+                } else if guess == 39 {
+                    spin != 0 && spin % 2 == 0
+                } else if guess == 40 {
+                    spin != 0 && spin % 2 == 1
+                } else if guess == 41 {
+                    (1..=18).contains(&spin)
+                } else if guess == 42 {
+                    (19..=36).contains(&spin)
+                } else {
+                    false
+                };
+                if won_bet {
+                    let factor = if guess <= 36 { 36 } else { 2 };
+                    (checked_mul_div(game.bet_amount, factor, 1)?, true)
+                } else {
+                    (0, false)
+                }
+            }
+            BET_LUCKY => {
+                let mut picks_drawn: Vec<u32> = Vec::new(&env);
+                let mut tries: u32 = 0;
+                while picks_drawn.len() < 5 {
+                    let candidate = seed_u32(&seed, 8 + ((tries % 8) as usize) * 4) % 100;
+                    if !picks_drawn.contains(candidate) {
+                        picks_drawn.push_back(candidate);
+                    }
+                    tries += 1;
+                    if tries > 200 {
+                        // Deterministic fallback if the seed is degenerate.
+                        let fallback = (picks_drawn.len() * 17 + 3) % 100;
+                        if !picks_drawn.contains(fallback) {
+                            picks_drawn.push_back(fallback);
+                        }
+                    }
+                }
+                let mut matches_count: u32 = 0;
+                let mut i: u32 = 0;
+                while i < game.picks.len() {
+                    if let Some(pick) = game.picks.get(i) {
+                        if picks_drawn.contains(pick) {
+                            matches_count += 1;
+                        }
+                    }
+                    i += 1;
+                }
+                draws = picks_drawn;
+                roll = matches_count;
+                roll_two = game.picks.len();
+                let mult = LUCKY_MULTIPLIERS[matches_count as usize];
+                if mult > 0 {
+                    (checked_mul_div(game.bet_amount, mult, 1)?, true)
+                } else {
+                    (0, false)
+                }
+            }
             _ => return Err(DiceError::InvalidBetType),
         };
 
@@ -533,6 +686,7 @@ impl TrueRoll {
 
         game.roll = roll;
         game.roll_two = roll_two;
+        game.draws = draws;
         game.payout = payout;
         game.status = GameStatus::Settled;
         write_game(&env, &game);
@@ -674,6 +828,29 @@ fn place_bet_inner(
     player_commit: BytesN<32>,
     token_address: Address,
 ) -> Result<u64, DiceError> {
+    place_bet_with_picks(
+        env,
+        player,
+        bet_amount,
+        bet_type,
+        player_guess,
+        player_commit,
+        token_address,
+        Vec::new(env),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn place_bet_with_picks(
+    env: &Env,
+    player: Address,
+    bet_amount: i128,
+    bet_type: u32,
+    player_guess: u32,
+    player_commit: BytesN<32>,
+    token_address: Address,
+    picks: Vec<u32>,
+) -> Result<u64, DiceError> {
     player.require_auth();
     match bet_type {
         BET_EXACT => {
@@ -717,6 +894,34 @@ fn place_bet_inner(
                 return Err(DiceError::InvalidGuess);
             }
         }
+        BET_ROULETTE => {
+            if player_guess > 42 {
+                return Err(DiceError::InvalidGuess);
+            }
+        }
+        BET_LUCKY => {
+            if picks.is_empty() || picks.len() > 5 {
+                return Err(DiceError::InvalidGuess);
+            }
+            let mut i: u32 = 0;
+            while i < picks.len() {
+                let pick = picks.get(i).ok_or(DiceError::InvalidGuess)?;
+                if pick >= 100 {
+                    return Err(DiceError::InvalidGuess);
+                }
+                let mut j: u32 = 0;
+                while j < i {
+                    if picks.get(j) == Some(pick) {
+                        return Err(DiceError::InvalidGuess);
+                    }
+                    j += 1;
+                }
+                i += 1;
+            }
+            if bet_amount > 100_000_000 {
+                return Err(DiceError::BetTooLarge);
+            }
+        }
         _ => return Err(DiceError::InvalidBetType),
     }
     if bet_amount < MIN_BET {
@@ -752,6 +957,8 @@ fn place_bet_inner(
         payout: 0,
         created_at: env.ledger().timestamp(),
         token: token_address,
+        picks,
+        draws: Vec::new(env),
     };
     write_game(env, &game);
     env.storage().instance().set(&DataKey::GameCount, &count);

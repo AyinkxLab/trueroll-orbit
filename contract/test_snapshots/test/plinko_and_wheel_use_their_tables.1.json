@@ -439,6 +439,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "draws"
+                    },
+                    "val": {
+                      "vec": []
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "house_commit"
                     },
                     "val": {
@@ -459,6 +467,14 @@
                     },
                     "val": {
                       "i128": "4000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "picks"
+                    },
+                    "val": {
+                      "vec": []
                     }
                   },
                   {
@@ -575,6 +591,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "draws"
+                    },
+                    "val": {
+                      "vec": []
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "house_commit"
                     },
                     "val": {
@@ -595,6 +619,14 @@
                     },
                     "val": {
                       "i128": "20000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "picks"
+                    },
+                    "val": {
+                      "vec": []
                     }
                   },
                   {

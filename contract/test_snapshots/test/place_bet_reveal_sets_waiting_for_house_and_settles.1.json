@@ -292,6 +292,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "draws"
+                    },
+                    "val": {
+                      "vec": []
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "house_commit"
                     },
                     "val": {
@@ -312,6 +320,14 @@
                     },
                     "val": {
                       "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "picks"
+                    },
+                    "val": {
+                      "vec": []
                     }
                   },
                   {
