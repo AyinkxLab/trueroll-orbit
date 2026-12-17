@@ -414,6 +414,7 @@ const App = () => {
   const chooseMode = (next) => {
     if (isRolling || isAuto) return;
     setMode(next);
+    if (next === "lotto" && betAmount > 10) setBetAmount(10);
     setGuess(null);
     setMinePicks([]);
     setLuckyPicks([]);
@@ -556,6 +557,12 @@ const App = () => {
       setError(bet.error);
       return;
     }
+    if (mode === "lotto" && betAmount > 10) {
+      const message = "Lucky 100 allows a maximum bet of 10 XLM.";
+      setError(message);
+      notify(message, "error");
+      return;
+    }
     setError("");
     setCopied(false);
     try {
@@ -573,6 +580,12 @@ const App = () => {
     const bet = validateBetAmount(betAmount);
     if (!bet.ok) {
       setError(bet.error);
+      return;
+    }
+    if (mode === "lotto" && betAmount > 10) {
+      const message = "Lucky 100 allows a maximum bet of 10 XLM.";
+      setError(message);
+      notify(message, "error");
       return;
     }
     setError("");
@@ -1377,8 +1390,14 @@ const App = () => {
                           <button
                             key={v}
                             type="button"
+                            disabled={mode === "lotto" && v > 10}
+                            title={
+                              mode === "lotto" && v > 10
+                                ? "Lucky 100 maximum bet is 10"
+                                : undefined
+                            }
                             onClick={() => setBetAmount(v)}
-                            className={`px-3 py-1.5 rounded-lg text-[10px] font-black border transition-all focus-visible ${
+                            className={`px-3 py-1.5 rounded-lg text-[10px] font-black border transition-all focus-visible disabled:opacity-30 disabled:cursor-not-allowed ${
                               betAmount === v
                                 ? "bg-white text-black border-white"
                                 : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:bg-white/10"
