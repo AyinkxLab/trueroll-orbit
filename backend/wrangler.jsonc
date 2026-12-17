@@ -9,7 +9,7 @@
   "vars": {
     "STELLAR_NETWORK": "testnet",
     "STELLAR_RPC_URL": "https://soroban-testnet.stellar.org",
-    "CONTRACT_ID": "CA5H6HPKZVCC6QZOFNYLNHC2KWHMRDQYCWNWCENHH4757S7MGEFGKNUF",
+    "CONTRACT_ID": "CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25",
     "CORS_ORIGIN": "https://ayinkxlab.github.io,http://localhost:5173",
     "X402_NETWORK": "stellar:testnet",
     "X402_PRICE": "$0.01",
