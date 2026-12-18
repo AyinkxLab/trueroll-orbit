@@ -526,30 +526,22 @@ const App = () => {
       JSON.stringify([...new Set([gameId, ...readHistory()])].slice(0, 5)),
     );
 
-    // The bet is already on-chain and waiting for the house. Show the stage
-    // immediately and let the waiting effect settle + read the result.
-    const pendingGame = {
-      id: gameId,
-      player: address,
-      betAmount: toStroops(betAmount),
-      betType: MODES[mode].id,
-      playerGuess: effectiveGuess,
-      status: "WaitingForHouseReveal",
-      roll: 0,
-      rollTwo: 0,
-      payout: 0,
-      picks: mode === "lotto" ? luckyPicks : [],
-      draws: [],
-      createdAt: Math.floor(Date.now() / 1000),
-    };
-    setGame(pendingGame);
-    setPhase(wait ? "revealing" : "waiting");
-    if (!wait) return pendingGame;
-
-    let next = pendingGame;
+    // The bet is already on-chain. Ask the Worker to reveal the house secret
+    // right away while we read the game so the UI knows its createdAt/refund clock.
     const settle = () =>
       fetch(`${API_URL}/api/settle?gameId=${gameId}`, { method: "POST" }).catch(() => {});
     settle();
+    let next = await refreshGame(gameId);
+    setGame(next);
+    setPhase(
+      wait
+        ? "revealing"
+        : next?.status === "Settled" || next?.status === "Refunded"
+          ? "idle"
+          : "waiting",
+    );
+    if (!wait) return next;
+
     for (let i = 0; i < 90; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 600));
       next = await refreshGame(gameId);
