@@ -347,15 +347,17 @@ const App = () => {
     };
   }, []);
 
-  // Poll the contract while the house reveal is outstanding. The Worker can
-  // settle immediately with its house key, so ask it once up front and then
-  // check the chain every 2.5s until the game is final.
+  // Poll the contract while the house reveal is outstanding. The Worker
+  // settles just this game with its house key, so ask immediately and read the
+  // chain every second until the game is final.
   const waitingGameId = phase === "waiting" ? (game?.id ?? null) : null;
   useEffect(() => {
     if (!waitingGameId) return undefined;
     let active = true;
     const requestSettle = () =>
-      fetch(`${API_URL}/api/settle`, { method: "POST" }).catch(() => {});
+      fetch(`${API_URL}/api/settle?gameId=${waitingGameId}`, { method: "POST" }).catch(
+        () => {},
+      );
     requestSettle();
     let ticks = 0;
     const check = async () => {
@@ -389,10 +391,10 @@ const App = () => {
     };
     const timer = setInterval(() => {
       ticks += 1;
-      if (ticks % 4 === 0) requestSettle();
+      if (ticks % 5 === 0) requestSettle();
       check();
-    }, 2500);
-    const first = setTimeout(check, 1200);
+    }, 1000);
+    const first = setTimeout(check, 400);
     return () => {
       active = false;
       clearInterval(timer);
@@ -529,8 +531,10 @@ const App = () => {
     if (wait) {
       for (let i = 0; i < 60; i += 1) {
         if (next?.status === "Settled" || next?.status === "Refunded") break;
-        await fetch(`${API_URL}/api/settle`, { method: "POST" }).catch(() => {});
-        await new Promise((resolve) => setTimeout(resolve, 2500));
+        await fetch(`${API_URL}/api/settle?gameId=${gameId}`, { method: "POST" }).catch(
+          () => {},
+        );
+        await new Promise((resolve) => setTimeout(resolve, 1000));
         next = await refreshGame(gameId);
       }
       if (next?.status === "Settled" || next?.status === "Refunded") {

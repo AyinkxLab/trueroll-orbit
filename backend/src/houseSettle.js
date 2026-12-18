@@ -37,7 +37,7 @@ const toHex = (value) => {
  * commitment. Safe to call from the Worker cron or a frontend trigger: the
  * function is idempotent and skips games another caller already settled.
  */
-async function settleHouse({ contractId, rpcUrl, houseSecret, log = console } = {}) {
+async function settleHouse({ contractId, rpcUrl, houseSecret, gameId, log = console } = {}) {
   if (!contractId) throw new Error("CONTRACT_ID is required");
   if (!houseSecret) throw new Error("HOUSE_SECRET is required");
   const server = new rpc.Server(rpcUrl || "https://soroban-testnet.stellar.org");
@@ -86,6 +86,34 @@ async function settleHouse({ contractId, rpcUrl, houseSecret, log = console } = 
   const secrets = new Map();
   for (let index = MAX_INDEX; index >= 0; index -= 1) {
     secrets.set(commitFor(index).toString("hex"), { index, secret: secretFor(index) });
+  }
+
+  // Fast path used by the game page: settle just the requested game with no
+  // full-history scan and no commitment rotation (the cron does both).
+  if (gameId) {
+    let game;
+    try {
+      game = await simulate("get_game", [u64(gameId)]);
+    } catch {
+      return { revealed: 0, hashes: [], committed: "unchanged" };
+    }
+    const status = game
+      ? Array.isArray(game.status)
+        ? game.status[0]
+        : STATUSES[Number(game.status)]
+      : null;
+    if (!game || status !== STATUSES[WAITING_FOR_HOUSE]) {
+      return { revealed: 0, hashes: [], committed: "unchanged" };
+    }
+    const entry = secrets.get(toHex(game.house_commit));
+    if (!entry) return { revealed: 0, hashes: [], committed: "unknown" };
+    try {
+      const hash = await submit("reveal_house", [house, u64(gameId), bytes32(entry.secret)]);
+      return { revealed: 1, hashes: [hash], committed: "unchanged", gameId };
+    } catch (error) {
+      log.warn?.(`reveal_house ${gameId} skipped: ${error.message}`);
+      return { revealed: 0, hashes: [], committed: "unchanged", gameId };
+    }
   }
 
   const current = toHex(await simulate("get_house_commit"));
