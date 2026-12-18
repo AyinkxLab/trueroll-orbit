@@ -74,11 +74,15 @@ async function settleHouse({ contractId, rpcUrl, houseSecret, gameId, log = cons
     if (sent.status === "ERROR") {
       throw new Error(`${func} rejected: ${JSON.stringify(sent.errorResult ?? sent)}`);
     }
-    const result = await server.pollTransaction(sent.hash, { attempts: 30 });
-    if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
-      throw new Error(`${func} failed with status ${result.status} (${sent.hash})`);
+    for (let i = 0; i < 60; i += 1) {
+      const result = await server.getTransaction(sent.hash);
+      if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) return sent.hash;
+      if (result.status === rpc.Api.GetTransactionStatus.FAILED) {
+        throw new Error(`${func} failed (${sent.hash})`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 350));
     }
-    return sent.hash;
+    throw new Error(`${func} not confirmed in time (${sent.hash})`);
   };
 
   const secretFor = (index) => sha256(`${houseSecret}:${index}`);

@@ -172,11 +172,16 @@ async function submit(func, params, address, signTransaction) {
     throw new Error(`Transaction rejected: ${JSON.stringify(sent.errorResult ?? sent)}`);
   }
 
-  const result = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
-    throw new Error(`Transaction ${result.status.toLowerCase()} (${sent.hash})`);
+  // Poll quickly: the default poll waits 1s, 2s, 3s... between checks.
+  for (let i = 0; i < 60; i += 1) {
+    const result = await server.getTransaction(sent.hash);
+    if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) return result;
+    if (result.status === rpc.Api.GetTransactionStatus.FAILED) {
+      throw new Error(`Transaction failed (${sent.hash})`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
   }
-  return result;
+  throw new Error(`Transaction not confirmed in time (${sent.hash})`);
 }
 
 export async function placeBet({

@@ -526,25 +526,42 @@ const App = () => {
       JSON.stringify([...new Set([gameId, ...readHistory()])].slice(0, 5)),
     );
 
-    setPhase("revealing");
-    let next = await refreshGame(gameId);
-    if (wait) {
-      for (let i = 0; i < 60; i += 1) {
-        if (next?.status === "Settled" || next?.status === "Refunded") break;
-        await fetch(`${API_URL}/api/settle?gameId=${gameId}`, { method: "POST" }).catch(
-          () => {},
-        );
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        next = await refreshGame(gameId);
-      }
-      if (next?.status === "Settled" || next?.status === "Refunded") {
-        setSettled((prev) =>
-          [next, ...prev.filter((item) => item.id !== next.id)].slice(0, 5),
-        );
-        if (soundRef.current && next.status === "Settled") {
-          if (next.payout > 0) playWin();
-          else playLose();
-        }
+    // The bet is already on-chain and waiting for the house. Show the stage
+    // immediately and let the waiting effect settle + read the result.
+    const pendingGame = {
+      id: gameId,
+      player: address,
+      betAmount: toStroops(betAmount),
+      betType: MODES[mode].id,
+      playerGuess: effectiveGuess,
+      status: "WaitingForHouseReveal",
+      roll: 0,
+      rollTwo: 0,
+      payout: 0,
+      picks: mode === "lotto" ? luckyPicks : [],
+      draws: [],
+    };
+    setGame(pendingGame);
+    setPhase(wait ? "revealing" : "waiting");
+    if (!wait) return pendingGame;
+
+    let next = pendingGame;
+    const settle = () =>
+      fetch(`${API_URL}/api/settle?gameId=${gameId}`, { method: "POST" }).catch(() => {});
+    settle();
+    for (let i = 0; i < 90; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      next = await refreshGame(gameId);
+      if (next?.status === "Settled" || next?.status === "Refunded") break;
+      if (i % 3 === 0) settle();
+    }
+    if (next?.status === "Settled" || next?.status === "Refunded") {
+      setSettled((prev) =>
+        [next, ...prev.filter((item) => item.id !== next.id)].slice(0, 5),
+      );
+      if (soundRef.current && next.status === "Settled") {
+        if (next.payout > 0) playWin();
+        else playLose();
       }
     }
     setGame(next);
