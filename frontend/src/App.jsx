@@ -540,6 +540,7 @@ const App = () => {
       payout: 0,
       picks: mode === "lotto" ? luckyPicks : [],
       draws: [],
+      createdAt: Math.floor(Date.now() / 1000),
     };
     setGame(pendingGame);
     setPhase(wait ? "revealing" : "waiting");
