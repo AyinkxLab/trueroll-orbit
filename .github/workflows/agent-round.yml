@@ -47,23 +47,24 @@ jobs:
           AGENT_MODES: ${{ inputs.modes }}
         run: |
           set -euo pipefail
-          agent_address=$(node -e '
+          keys=$(node -e '
             const { Keypair } = require("@stellar/stellar-sdk");
-            const fs = require("fs");
             const kp = Keypair.random();
-            console.error(`::add-mask::${kp.secret()}`);
-            fs.appendFileSync(process.env.GITHUB_ENV, `AGENT_SECRET=${kp.secret()}\n`);
-            process.stdout.write(kp.publicKey());
+            process.stdout.write(kp.publicKey() + "\n" + kp.secret());
           ')
+          agent_address=$(echo "$keys" | sed -n 1p)
+          agent_secret=$(echo "$keys" | sed -n 2p)
+          echo "::add-mask::$agent_secret"
           echo "agent address $agent_address"
           {
             echo "AGENT_ADDRESS=$agent_address"
+            echo "AGENT_SECRET=$agent_secret"
             echo "ROUNDS=$AGENT_ROUNDS"
             echo "MODES=$AGENT_MODES"
           } >> "$GITHUB_ENV"
           curl --fail --silent --show-error "https://friendbot.stellar.org/?addr=${agent_address}" > /dev/null
           echo "funded XLM with friendbot"
-          node scripts/fund-agent.cjs 1
+          AGENT_SECRET="$agent_secret" node scripts/fund-agent.cjs 1
       - name: Run demo agent
         working-directory: agent
         env:
