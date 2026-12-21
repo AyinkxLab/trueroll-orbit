@@ -227,7 +227,6 @@ const App = () => {
   const [demoMode, setDemoMode] = useState(false);
   const [token, setToken] = useState("xlm");
   const [feedFilter, setFeedFilter] = useState("all");
-  const [feedToken, setFeedToken] = useState("all");
   const [route, setRoute] = useState(parseRoute);
   const toastIdRef = useRef(0);
   const diceRefs = useRef([]);
@@ -235,6 +234,8 @@ const App = () => {
 
   const isRolling = phase === "placing" || phase === "revealing";
   const isAuto = autoLeft > 0;
+  const isUsdcTable = token === "usdc";
+  const activeSymbol = isUsdcTable ? "USDC" : "XLM";
   const notify = useCallback((message, kind = "info") => {
     toastIdRef.current += 1;
     const id = toastIdRef.current;
@@ -319,12 +320,13 @@ const App = () => {
     };
   }, []);
 
-  // Live feed, leaderboard and jackpot from the public API.
+  // Live feed, leaderboard and jackpot from the public API. The leaderboard is
+  // requested for the active table only so XLM and USDC are never mixed.
   useEffect(() => {
     let active = true;
     const loadFeed = async () => {
       try {
-        const res = await fetch(`${API_URL}/api/history?limit=12`);
+        const res = await fetch(`${API_URL}/api/history?limit=25`);
         if (!res.ok) return;
         const data = await res.json();
         if (active) setLiveGames(Array.isArray(data.games) ? data.games : []);
@@ -335,7 +337,7 @@ const App = () => {
     const loadMeta = async () => {
       try {
         const [lbRes, houseRes] = await Promise.all([
-          fetch(`${API_URL}/api/leaderboard`),
+          fetch(`${API_URL}/api/leaderboard?token=${token}`),
           fetch(`${API_URL}/api/house`),
         ]);
         if (lbRes.ok) {
@@ -361,7 +363,7 @@ const App = () => {
       clearInterval(feedTimer);
       clearInterval(metaTimer);
     };
-  }, []);
+  }, [token]);
 
   // Poll the contract while the house reveal is outstanding. The Worker
   // settles just this game with its house key, so ask immediately and read the
@@ -392,11 +394,12 @@ const App = () => {
             if (next.payout > 0) playWin();
             else playLose();
           }
+          const settledUnit = isUsdcGame(next) ? "USDC" : "XLM";
           notify(
             next.status === "Refunded"
               ? `Game #${next.id} refunded to your wallet.`
               : next.payout > 0
-                ? `Game #${next.id} won +${formatXlm(fromStroops(next.payout))} XLM!`
+                ? `Game #${next.id} won +${formatXlm(fromStroops(next.payout))} ${settledUnit}!`
                 : `Game #${next.id} settled — better luck next roll.`,
             next.payout > 0 ? "success" : "info",
           );
@@ -439,6 +442,14 @@ const App = () => {
     setMinePicks([]);
     setLuckyPicks([]);
     setLuckyInput("");
+    setError("");
+  };
+
+  const chooseToken = (next) => {
+    if (isRolling || isAuto || phase === "waiting" || next === token) return;
+    setToken(next);
+    // Results belong to one table; clear the stage so nothing carries across.
+    setGame(null);
     setError("");
   };
 
@@ -513,7 +524,7 @@ const App = () => {
       }
       if (next.payout > next.betAmount) {
         notify(
-          `Demo win! +${formatXlm(fromStroops(next.payout))} XLM (simulated)`,
+          `Demo win! +${formatXlm(fromStroops(next.payout))} ${activeSymbol} (simulated)`,
           "success",
         );
       }
@@ -590,7 +601,7 @@ const App = () => {
       return;
     }
     if (mode === "lotto" && betAmount > 10) {
-      const message = "Lucky 100 allows a maximum bet of 10 XLM.";
+      const message = `Lucky 100 allows a maximum bet of 10 ${activeSymbol}.`;
       setError(message);
       notify(message, "error");
       return;
@@ -615,7 +626,7 @@ const App = () => {
       return;
     }
     if (mode === "lotto" && betAmount > 10) {
-      const message = "Lucky 100 allows a maximum bet of 10 XLM.";
+      const message = `Lucky 100 allows a maximum bet of 10 ${activeSymbol}.`;
       setError(message);
       notify(message, "error");
       return;
@@ -693,8 +704,11 @@ const App = () => {
           betAmount: game.betAmount ?? 0,
           won: game.payout > 0,
           payout: fromStroops(game.payout),
+          token: game.token ?? "",
         }
       : null;
+  const resultSymbol = result ? (isUsdcGame(result) ? "USDC" : "XLM") : activeSymbol;
+  const tokenSettled = settled.filter((item) => isUsdcGame(item) === isUsdcTable);
   const stageMode = result
     ? (BET_TYPE_MODES[result.betType] ?? "exact")
     : game && BET_TYPE_MODES[game.betType]
@@ -707,24 +721,19 @@ const App = () => {
     phase === "revealing" ||
     (game?.status === "WaitingForHouseReveal" && phase === "waiting" && !result);
 
-  const statsFor = (usdc) =>
-    settled
-      .filter((item) => isUsdcGame(item) === usdc)
-      .reduce(
-        (total, item) => {
-          const wagered = fromStroops(item.betAmount ?? 0);
-          const won = item.payout > 0;
-          return {
-            wagered: total.wagered + wagered,
-            profit: total.profit + (won ? fromStroops(item.payout) - wagered : -wagered),
-            wins: total.wins + (won ? 1 : 0),
-            count: total.count + 1,
-          };
-        },
-        { wagered: 0, profit: 0, wins: 0, count: 0 },
-      );
-  const statsXlm = statsFor(false);
-  const statsUsdc = statsFor(true);
+  const activeStats = tokenSettled.reduce(
+    (total, item) => {
+      const wagered = fromStroops(item.betAmount ?? 0);
+      const won = item.payout > 0;
+      return {
+        wagered: total.wagered + wagered,
+        profit: total.profit + (won ? fromStroops(item.payout) - wagered : -wagered),
+        wins: total.wins + (won ? 1 : 0),
+        count: total.count + 1,
+      };
+    },
+    { wagered: 0, profit: 0, wins: 0, count: 0 },
+  );
 
   // On-chain win streak counts every winning game mode (pushes don't break it).
   const [onChainStreak, setOnChainStreak] = useState(0);
@@ -744,7 +753,7 @@ const App = () => {
   }, [address, phase, settled.length]);
   // Fall back to local history only while the chain read is loading.
   const localStreak = (() => {
-    const ordered = [...settled].sort((a, b) => b.id - a.id);
+    const ordered = [...tokenSettled].sort((a, b) => b.id - a.id);
     let count = 0;
     for (const item of ordered) {
       if (item.status !== "Settled") continue;
@@ -756,14 +765,15 @@ const App = () => {
   const streak = address ? Math.max(onChainStreak, localStreak) : 0;
 
   const feedItems = (() => {
+    const onTable = (item) => Boolean(item) && isUsdcGame(item) === isUsdcTable;
     let items;
-    if (feedFilter === "mine") items = settled.filter(Boolean);
+    if (feedFilter === "mine") items = tokenSettled;
     else {
-      const localIds = new Set(settled.map((item) => item.id));
-      items = [...settled, ...liveGames.filter((item) => !localIds.has(item.id))];
-    }
-    if (feedToken !== "all") {
-      items = items.filter((item) => isUsdcGame(item) === (feedToken === "usdc"));
+      const localIds = new Set(tokenSettled.map((item) => item.id));
+      items = [
+        ...tokenSettled,
+        ...liveGames.filter((item) => onTable(item) && !localIds.has(item.id)),
+      ];
     }
     return items.filter(Boolean).slice(0, 8);
   })();
@@ -776,7 +786,7 @@ const App = () => {
 
   const shareText = result
     ? `🎲 TrueRoll on Stellar testnet — Game #${result.id}: ${describeOutcome(result)}. ${
-        result.won ? `Won ${formatXlm(result.payout)} XLM!` : "Trying again."
+        result.won ? `Won ${formatXlm(result.payout)} ${resultSymbol}!` : "Trying again."
       } Play: https://ayinkxlab.github.io/trueroll-orbit/`
     : "";
 
@@ -901,7 +911,7 @@ const App = () => {
       </nav>
 
       <div className="app-main w-full max-w-7xl mx-auto px-4 sm:px-6 relative z-10 mb-6">
-        <StatsBar />
+        <StatsBar token={token} />
       </div>
 
       {route === "play" ? (
@@ -967,6 +977,35 @@ const App = () => {
                   >
                     <ShieldCheck className="w-6 h-6 text-secondary group-hover:scale-110 transition-transform" />
                   </div>
+                </div>
+              </div>
+
+              {/* Table switch: every control and stat below is scoped to this token */}
+              <div className="w-full max-w-4xl mb-6 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
+                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-muted shrink-0">
+                  Choose table
+                </span>
+                <div
+                  className="grid grid-cols-2 gap-2 flex-1 max-w-md"
+                  role="group"
+                  aria-label="Play token"
+                >
+                  {[
+                    ["xlm", "◎ XLM table", "Native XLM bets"],
+                    ["usdc", "◈ USDC table", "Testnet USDC bets"],
+                  ].map(([key, label, sub]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={token === key}
+                      disabled={isRolling || isAuto || phase === "waiting"}
+                      onClick={() => chooseToken(key)}
+                      className={`token-option ${token === key ? "is-active" : ""}`}
+                    >
+                      <span className="token-option-title">{label}</span>
+                      <span className="token-option-sub">{sub}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -1048,7 +1087,7 @@ const App = () => {
                     {game.status === "Refunded"
                       ? "Refunded"
                       : result.won
-                        ? `Winner! +${formatXlm(result.payout)} ${token === "usdc" ? "USDC" : "XLM"}`
+                        ? `Winner! +${formatXlm(result.payout)} ${resultSymbol}`
                         : "Try again"}
                   </motion.div>
                 )}
@@ -1397,30 +1436,21 @@ const App = () => {
                       <div className="text-[10px] font-black text-muted uppercase tracking-widest">
                         Bet Amount
                       </div>
-                      <div className="flex gap-1" role="group" aria-label="Bet token">
-                        {["xlm", "usdc"].map((t) => (
-                          <button
-                            key={t}
-                            type="button"
-                            disabled={isRolling || isAuto}
-                            onClick={() => setToken(t)}
-                            aria-pressed={token === t}
-                            className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border ${
-                              token === t
-                                ? "bg-primary text-[#071008] border-primary"
-                                : "bg-white/5 border-white/10 text-muted hover:text-white"
-                            }`}
-                          >
-                            {t}
-                          </button>
-                        ))}
+                      <div
+                        className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border ${
+                          isUsdcTable
+                            ? "bg-secondary/15 border-secondary/40 text-secondary"
+                            : "bg-primary/15 border-primary/40 text-primary"
+                        }`}
+                      >
+                        {activeSymbol} table
                       </div>
                     </div>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <span className="text-3xl md:text-4xl font-black tracking-tighter">
                         {betAmount}{" "}
                         <span className="text-sm font-bold text-muted">
-                          {token === "usdc" ? "USDC" : "XLM"}
+                          {activeSymbol}
                         </span>
                       </span>
                       <div className="flex gap-2">
@@ -1455,9 +1485,7 @@ const App = () => {
                       <span className="text-3xl md:text-4xl font-black text-primary tracking-tighter">
                         {formatXlm(potential)}
                       </span>
-                      <span className="text-sm font-bold text-muted">
-                        {token === "usdc" ? "USDC" : "XLM"}
-                      </span>
+                      <span className="text-sm font-bold text-muted">{activeSymbol}</span>
                     </div>
                     <div className="text-[10px] text-secondary font-medium mt-1">
                       {isUpToMode(mode) ? "up to " : ""}
@@ -1490,11 +1518,11 @@ const App = () => {
                   ) : address || demoMode ? (
                     selectionValid ? (
                       demoMode ? (
-                        `DEMO ROLL FOR ${formatXlm(potential)} ${token === "usdc" ? "USDC" : "XLM"}`
+                        `DEMO ROLL FOR ${formatXlm(potential)} ${activeSymbol}`
                       ) : houseCommitStatus === "loading" ? (
                         "CHECKING THE HOUSE COMMITMENT…"
                       ) : houseCommit ? (
-                        `ROLL FOR ${formatXlm(potential)} ${token === "usdc" ? "USDC" : "XLM"}`
+                        `ROLL FOR ${formatXlm(potential)} ${activeSymbol}`
                       ) : (
                         "HOUSE IS NOT COMMITTED YET"
                       )
@@ -1611,42 +1639,37 @@ const App = () => {
 
           {/* Right Column: Performance, Jackpot, Leaderboard & Feed */}
           <div className="lg:col-span-4 space-y-6">
-            <DailyChallenge settled={settled} streak={streak} />
+            <DailyChallenge settled={tokenSettled} streak={streak} />
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               className="metric"
             >
-              <div className="flex justify-between items-center mb-6">
+              <div className="flex justify-between items-center mb-4">
                 <span className="text-xs font-black text-muted uppercase tracking-[0.2em]">
-                  Live Profit
+                  Live Profit · {activeSymbol} table
                 </span>
                 <TrendingUp className="w-4 h-4 text-secondary" />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  ["XLM", statsXlm],
-                  ["USDC", statsUsdc],
-                ].map(([unit, s]) => (
-                  <div
-                    key={unit}
-                    className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2"
-                  >
-                    <p className="text-[8px] font-black uppercase tracking-[0.2em] text-muted mb-1">
-                      {unit}
-                    </p>
-                    <p
-                      className={`text-2xl font-black tracking-tighter ${s.profit >= 0 ? "text-white" : "text-amber-400"}`}
-                    >
-                      {s.profit >= 0 ? "+" : ""}
-                      {s.profit.toFixed(2)}
-                    </p>
-                    <p className="text-[9px] text-muted font-medium mt-1">
-                      {s.wins} win{s.wins === 1 ? "" : "s"} / {s.count} game
-                      {s.count === 1 ? "" : "s"}
-                    </p>
-                  </div>
-                ))}
+              <div
+                className={`rounded-xl border px-4 py-3 ${
+                  isUsdcTable
+                    ? "border-secondary/20 bg-secondary/[0.04]"
+                    : "border-primary/20 bg-primary/[0.04]"
+                }`}
+              >
+                <p
+                  className={`text-3xl font-black tracking-tighter ${activeStats.profit >= 0 ? "text-white" : "text-amber-400"}`}
+                >
+                  {activeStats.profit >= 0 ? "+" : ""}
+                  {activeStats.profit.toFixed(2)}{" "}
+                  <span className="text-sm font-bold text-muted">{activeSymbol}</span>
+                </p>
+                <p className="text-[10px] text-muted font-medium mt-1">
+                  {activeStats.wins} win{activeStats.wins === 1 ? "" : "s"} /{" "}
+                  {activeStats.count} game{activeStats.count === 1 ? "" : "s"} on the{" "}
+                  {activeSymbol} table
+                </p>
               </div>
               {streak > 0 && (
                 <p className="text-[10px] font-black text-amber-300 mt-2 uppercase tracking-widest">
@@ -1670,11 +1693,12 @@ const App = () => {
                 <span className="text-3xl font-black tracking-tighter text-amber-300">
                   {Number(fromStroops(jackpot)).toFixed(2)}
                 </span>
-                <span className="text-xs font-bold text-muted">shared XLM/USDC pool</span>
+                <span className="text-xs font-bold text-muted">shared on-chain pool</span>
               </div>
               <p className="text-[10px] text-muted font-medium mt-1">
-                One on-chain jackpot. 2% of every losing bet (XLM or USDC); three wins in
-                a row in any game takes the pot, paid in the currency of the winning bet.
+                The contract keeps one jackpot across both tables. 2% of every losing bet
+                feeds it; three wins in a row on your table takes it, paid in{" "}
+                {activeSymbol}.
               </p>
             </motion.div>
 
@@ -1720,28 +1744,9 @@ const App = () => {
                   </button>
                 ))}
               </div>
-              <div className="flex gap-2 mb-5" role="tablist" aria-label="Feed token">
-                {[
-                  ["all", "All tokens"],
-                  ["xlm", "XLM"],
-                  ["usdc", "USDC"],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={feedToken === key}
-                    onClick={() => setFeedToken(key)}
-                    className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
-                      feedToken === key
-                        ? "bg-secondary text-[#071008] border-secondary"
-                        : "bg-white/5 border-white/10 text-muted hover:text-white"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <p className="mb-4 text-[9px] font-black uppercase tracking-widest text-muted">
+                {activeSymbol} table only
+              </p>
 
               <div className="space-y-3">
                 <AnimatePresence initial={false}>
@@ -1788,11 +1793,11 @@ const App = () => {
                               className={`text-sm font-black ${won ? "text-secondary" : "text-muted"}`}
                             >
                               {won
-                                ? `+${formatXlm(fromStroops(item.payout))} XLM`
+                                ? `+${formatXlm(fromStroops(item.payout))} ${isUsdcGame(item) ? "USDC" : "XLM"}`
                                 : item.status === "Refunded"
                                   ? "refunded"
                                   : item.status === "Settled"
-                                    ? `-${formatXlm(wagered)} XLM`
+                                    ? `-${formatXlm(wagered)} ${isUsdcGame(item) ? "USDC" : "XLM"}`
                                     : "…"}
                             </p>
                           </div>
@@ -1839,7 +1844,7 @@ const App = () => {
                         }
                       >
                         {row.profitStroops >= 0 ? "+" : ""}
-                        {Number(fromStroops(row.profitStroops)).toFixed(2)} XLM
+                        {Number(fromStroops(row.profitStroops)).toFixed(2)} {activeSymbol}
                       </span>
                     </li>
                   ))}
@@ -1947,7 +1952,8 @@ const App = () => {
               </p>
               <h2 className="text-4xl font-black tracking-tighter">Roll feed</h2>
               <p className="text-muted mt-2">
-                Live settled games from every player on TrueRoll.
+                Live settled {activeSymbol} games from every player on the {activeSymbol}{" "}
+                table.
               </p>
             </div>
             <div className="flex gap-2" role="tablist" aria-label="Feed filter">
@@ -2022,11 +2028,11 @@ const App = () => {
                         className={`text-sm font-black ${won ? "text-primary" : "text-muted"}`}
                       >
                         {won
-                          ? `+${formatXlm(fromStroops(item.payout))} XLM`
+                          ? `+${formatXlm(fromStroops(item.payout))} ${isUsdcGame(item) ? "USDC" : "XLM"}`
                           : item.status === "Refunded"
                             ? "refunded"
                             : item.status === "Settled"
-                              ? `-${formatXlm(wagered)} XLM`
+                              ? `-${formatXlm(wagered)} ${isUsdcGame(item) ? "USDC" : "XLM"}`
                               : "…"}
                       </p>
                     </div>
@@ -2044,14 +2050,40 @@ const App = () => {
           <p className="text-[10px] font-black uppercase tracking-[0.28em] text-primary mb-2">
             Hall of fame
           </p>
-          <h2 className="text-4xl font-black tracking-tighter mb-2">Top players</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <h2 className="text-4xl font-black tracking-tighter">
+              Top players · {activeSymbol}
+            </h2>
+            <div
+              className="grid grid-cols-2 gap-2 w-full sm:w-auto"
+              role="group"
+              aria-label="Leaderboard token"
+            >
+              {[
+                ["xlm", "XLM table"],
+                ["usdc", "USDC table"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={token === key}
+                  disabled={isRolling || isAuto || phase === "waiting"}
+                  onClick={() => chooseToken(key)}
+                  className={`token-option token-option-compact ${token === key ? "is-active" : ""}`}
+                >
+                  <span className="token-option-title">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <p className="text-muted mb-8">
-            Net profit across recent settled games, indexed from on-chain history.
+            Net {activeSymbol} profit across recent settled games on the {activeSymbol}{" "}
+            table, indexed from on-chain history. The other table is never mixed in.
           </p>
           <div className="stage p-6 sm:p-8 mb-6">
             {leaders.length === 0 ? (
               <p className="text-xs font-bold text-muted uppercase tracking-widest py-10 text-center">
-                No settled games yet — be the first name here.
+                No settled {activeSymbol} games yet — be the first name here.
               </p>
             ) : (
               <ol className="space-y-2.5">
@@ -2084,7 +2116,7 @@ const App = () => {
                       }`}
                     >
                       {row.profitStroops >= 0 ? "+" : ""}
-                      {Number(fromStroops(row.profitStroops)).toFixed(2)} XLM
+                      {Number(fromStroops(row.profitStroops)).toFixed(2)} {activeSymbol}
                     </span>
                   </li>
                 ))}
@@ -2094,34 +2126,32 @@ const App = () => {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="metric">
               <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
-                XLM profit
+                Your {activeSymbol} profit
               </p>
-              <p className="text-2xl font-black text-primary">
-                {statsXlm.profit.toFixed(2)} XLM
-              </p>
-            </div>
-            <div className="metric">
-              <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
-                USDC profit
-              </p>
-              <p className="text-2xl font-black text-secondary">
-                {statsUsdc.profit.toFixed(2)} USDC
+              <p
+                className={`text-2xl font-black ${isUsdcTable ? "text-secondary" : "text-primary"}`}
+              >
+                {activeStats.profit.toFixed(2)} {activeSymbol}
               </p>
             </div>
             <div className="metric">
               <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
-                Wins (XLM / USDC)
+                Your {activeSymbol} wins
               </p>
-              <p className="text-2xl font-black">
-                {statsXlm.wins} / {statsUsdc.wins}
-              </p>
+              <p className="text-2xl font-black">{activeStats.wins}</p>
             </div>
             <div className="metric">
               <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
-                Jackpot
+                Your {activeSymbol} games
+              </p>
+              <p className="text-2xl font-black">{activeStats.count}</p>
+            </div>
+            <div className="metric">
+              <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
+                Jackpot (shared pool)
               </p>
               <p className="text-2xl font-black text-amber-300">
-                {Number(fromStroops(jackpot)).toFixed(2)} XLM
+                {Number(fromStroops(jackpot)).toFixed(2)}
               </p>
             </div>
           </div>
@@ -2139,7 +2169,7 @@ const App = () => {
         </div>
       ) : route === "wallet" ? (
         <div className="app-main w-full max-w-5xl mx-auto px-4 sm:px-6 mt-6 pb-32 lg:pb-20 relative z-10 fade-up">
-          <WalletPage address={address} settled={settled} />
+          <WalletPage address={address} settled={tokenSettled} token={token} />
         </div>
       ) : route === "fairness" ? (
         <section

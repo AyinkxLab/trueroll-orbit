@@ -91,6 +91,14 @@ describe("TrueRoll API", () => {
     expect(res.body.games).toHaveLength(1);
   });
 
+  it("passes the token filter to the leaderboard and rejects unknown tokens", async () => {
+    const contract = fakeContract({ getLeaderboard: jest.fn().mockResolvedValue([]) });
+    const app = createApp({ contract });
+    expect((await request(app).get("/api/leaderboard?token=usdc")).status).toBe(200);
+    expect(contract.getLeaderboard).toHaveBeenCalledWith(50, "usdc");
+    expect((await request(app).get("/api/leaderboard?token=doge")).status).toBe(400);
+  });
+
   it("answers unknown routes with JSON 404", async () => {
     const res = await request(createApp({ contract: fakeContract() })).get("/nope");
     expect(res.status).toBe(404);

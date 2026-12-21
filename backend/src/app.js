@@ -63,9 +63,13 @@ function createApp({ contract, rateLimit, log, tickets, agent, kv } = {}) {
     }
   });
 
-  app.get("/api/leaderboard", async (_req, res, next) => {
+  app.get("/api/leaderboard", async (req, res, next) => {
+    const token = req.query.token;
+    if (token !== undefined && token !== "xlm" && token !== "usdc") {
+      return res.status(400).json({ error: "token must be xlm or usdc" });
+    }
     try {
-      const leaders = service.getLeaderboard ? await service.getLeaderboard(50) : [];
+      const leaders = service.getLeaderboard ? await service.getLeaderboard(50, token) : [];
       res.json({ leaders });
     } catch (error) {
       next(error);

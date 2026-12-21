@@ -7,8 +7,10 @@ const xlm = (stroops) =>
     maximumFractionDigits: 2,
   });
 
-const StatsBar = ({ apiUrl = API_URL }) => {
+const StatsBar = ({ apiUrl = API_URL, token = "xlm" }) => {
   const [stats, setStats] = useState(null);
+  const symbol = token === "usdc" ? "USDC" : "XLM";
+  const table = stats?.tokens?.[token] ?? null;
 
   useEffect(() => {
     let active = true;
@@ -32,13 +34,13 @@ const StatsBar = ({ apiUrl = API_URL }) => {
       icon: Layers,
     },
     {
-      label: "Volume (sample)",
-      value: stats ? `${xlm(stats.volumeStroops)} XLM` : "—",
+      label: `${symbol} volume (sample)`,
+      value: stats ? `${xlm(table ? table.volumeStroops : 0)} ${symbol}` : "—",
       icon: Coins,
     },
     {
-      label: "Paid out (sample)",
-      value: stats ? `${xlm(stats.paidOutStroops)} XLM` : "—",
+      label: `${symbol} paid out (sample)`,
+      value: stats ? `${xlm(table ? table.paidOutStroops : 0)} ${symbol}` : "—",
       icon: BarChart3,
     },
     {

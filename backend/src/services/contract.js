@@ -20,6 +20,11 @@ const statusName = (value) => {
   return STATUSES[Number(value)] ?? `Unknown(${value})`;
 };
 
+// Game.token stores the asset contract address; anything that is not the
+// registered USDC token is an XLM bet.
+const tokenKind = (game, usdcToken) =>
+  usdcToken && game && game.token === usdcToken ? "usdc" : "xlm";
+
 const toHex = (value) => {
   if (!value) return null;
   const bytes =
@@ -107,6 +112,10 @@ class ContractService {
     return toHex(commit);
   }
 
+  async getUsdcToken() {
+    return this.read("get_usdc_token");
+  }
+
   async getPayoutMultiplier() {
     const multiplier = await this.read("payout_multiplier");
     return Number(multiplier ?? 5);
@@ -117,11 +126,16 @@ class ContractService {
     return Number(value ?? 0);
   }
 
-  async getLeaderboard(limit = 50) {
-    const games = await this.getRecentGames(limit);
+  async getLeaderboard(limit = 50, token = null) {
+    const [games, usdcToken] = await Promise.all([
+      this.getRecentGames(limit),
+      this.getUsdcToken().catch(() => null),
+    ]);
+    const want = token === "usdc" || token === "xlm" ? token : null;
     const players = new Map();
     for (const g of games) {
       if (g.status !== "Settled") continue;
+      if (want && tokenKind(g, usdcToken) !== want) continue;
       const row = players.get(g.player) ?? {
         player: g.player,
         games: 0,
@@ -157,20 +171,30 @@ class ContractService {
   }
 
   async getStats() {
-    const [count, commit, recent] = await Promise.all([
+    const [count, commit, recent, usdcToken] = await Promise.all([
       this.getGameCount(),
       this.getHouseCommit().catch(() => null),
       this.getRecentGames(25).catch(() => []),
+      this.getUsdcToken().catch(() => null),
     ]);
     const settled = recent.filter((game) => game.status === "Settled");
     const volume = settled.reduce((total, game) => total + game.betAmount, 0);
     const paid = settled.reduce((total, game) => total + game.payout, 0);
+    const bucket = (want) => {
+      const rows = settled.filter((game) => tokenKind(game, usdcToken) === want);
+      return {
+        settledInSample: rows.length,
+        volumeStroops: rows.reduce((total, game) => total + game.betAmount, 0),
+        paidOutStroops: rows.reduce((total, game) => total + game.payout, 0),
+      };
+    };
     return {
       totalGames: count,
       sampledGames: recent.length,
       settledInSample: settled.length,
       volumeStroops: volume,
       paidOutStroops: paid,
+      tokens: { xlm: bucket("xlm"), usdc: bucket("usdc") },
       houseCommit: commit,
       sampledAt: new Date().toISOString(),
     };
@@ -181,3 +205,4 @@ module.exports = ContractService;
 module.exports.ContractService = ContractService;
 module.exports.statusName = statusName;
 module.exports.toHex = toHex;
+module.exports.tokenKind = tokenKind;
