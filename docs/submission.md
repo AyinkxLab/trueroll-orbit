@@ -36,8 +36,8 @@ settler.
 **Hackathon fit (Stellar Hacks: Full Orbit — 2026 Year in Review).** The project exercises the
 year's Stellar priorities end to end: Soroban smart contracts, the audited x402 agent-payments
 standard with testnet USDC on mainnet rails, and real user-facing tooling. Every feature built
-for this hackathon (Agent Mode, all 12 modes, jackpot, the lime-glass interface, verifier) is in
-the commit history between 2026-12-15 and the deadline.
+for this hackathon (Agent Mode, the arcade and table game modes, jackpot, the lime-glass interface,
+verifier) is in the commit history between 2026-12-15 and the deadline.
 
 **Live links.**
 - App: https://ayinkxlab.github.io/trueroll-orbit/
@@ -47,7 +47,9 @@ the commit history between 2026-12-15 and the deadline.
 
 **Status.** Testnet only, play-money XLM and testnet USDC, unaudited. Not a real-money gambling
 product. The contract was redeployed on 2026-12-21 with the Lucky 100 Multi-Pick draw fix and
-16 testnet USDC bankroll registered; proofs for the current contract are in the README.
+16 testnet USDC bankroll registered; proofs for the current contract are in the README. Five paid
+x402 Agent Mode rounds (exact, plinko, crash, mines, coin) were verified end to end on the current
+contract via https://github.com/AyinkxLab/trueroll-orbit/actions/runs/50706064403.
 
 ## Demo video script (2–3 minutes)
 
