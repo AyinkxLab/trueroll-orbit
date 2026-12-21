@@ -493,9 +493,9 @@ const App = () => {
       if (soundRef.current) playRoll();
       setPhase("placing");
       setGame(null);
-      await new Promise((resolve) => setTimeout(resolve, 1100));
-      setPhase("revealing");
       await new Promise((resolve) => setTimeout(resolve, 700));
+      setPhase("revealing");
+      await new Promise((resolve) => setTimeout(resolve, 1600));
       const next = demoGame({
         betType: MODES[mode].id,
         guess: effectiveGuess,
@@ -701,8 +701,10 @@ const App = () => {
       ? BET_TYPE_MODES[game.betType]
       : mode;
   const isDiceStage = MODES[stageMode]?.group === "dice";
+  // Never animate before the bet is paid and on-chain: "placing" covers the
+  // wallet prompt and submission, so rolling starts only once it resolves.
   const stageRolling =
-    isRolling ||
+    phase === "revealing" ||
     (game?.status === "WaitingForHouseReveal" && phase === "waiting" && !result);
 
   const statsFor = (usdc) =>
@@ -1030,6 +1032,11 @@ const App = () => {
                 {waitingForHouse && (
                   <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] font-black uppercase tracking-widest text-secondary animate-pulse">
                     House reveal pending…
+                  </span>
+                )}
+                {phase === "placing" && !result && (
+                  <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9px] font-black uppercase tracking-widest text-muted animate-pulse">
+                    {demoMode ? "Simulating your bet…" : "Confirm in your wallet…"}
                   </span>
                 )}
                 {result && (

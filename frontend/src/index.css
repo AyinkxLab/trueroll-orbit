@@ -1743,3 +1743,105 @@ input:focus-visible {
     0 0 28px rgba(184, 242, 109, 0.55),
     0 8px 18px rgba(0, 0, 0, 0.35);
 }
+
+/* ── Dice: real 3D cube with pips, tumble while rolling, settle face on land ── */
+.dice-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6rem;
+}
+.die-scene {
+  --die-size: 6.5rem;
+  --die-half: calc(var(--die-size) / 2);
+  position: relative;
+  width: var(--die-size);
+  height: var(--die-size);
+  perspective: 900px;
+}
+.die-land {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.die-cube {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.die-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -1.25rem;
+  width: 5.2rem;
+  height: 0.8rem;
+  margin-left: -2.6rem;
+  border-radius: 999px;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.6), transparent 72%);
+  filter: blur(1px);
+  pointer-events: none;
+}
+.die-cube-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 14%;
+  gap: 5%;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: linear-gradient(145deg, #fffdf6 0%, #f1ede1 55%, #d7d1c1 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.55),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.14),
+    inset 0 8px 12px rgba(255, 255, 255, 0.5);
+  backface-visibility: hidden;
+}
+.die-cube-face-1 {
+  transform: translateZ(var(--die-half));
+}
+.die-cube-face-6 {
+  transform: rotateY(180deg) translateZ(var(--die-half));
+}
+.die-cube-face-3 {
+  transform: rotateY(90deg) translateZ(var(--die-half));
+}
+.die-cube-face-4 {
+  transform: rotateY(-90deg) translateZ(var(--die-half));
+}
+.die-cube-face-2 {
+  transform: rotateX(90deg) translateZ(var(--die-half));
+}
+.die-cube-face-5 {
+  transform: rotateX(-90deg) translateZ(var(--die-half));
+}
+.die-cube .pip {
+  border-radius: 999px;
+  background: transparent;
+}
+.die-cube .pip.on {
+  background: radial-gradient(circle at 35% 30%, #2a2f3a, #07090d 70%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.25),
+    0 1px 1px rgba(255, 255, 255, 0.35);
+}
+.dice-table-rolling .die-cube {
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 0 14px rgba(184, 242, 109, 0.25));
+}
+.dice-table-win .die-cube-face {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.6),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.12),
+    0 0 26px rgba(184, 242, 109, 0.55);
+}
+.dice-table-lost .die-cube-face {
+  filter: saturate(0.55) brightness(0.86);
+}
+.dice-table-win .die-scene:first-child .die-cube,
+.dice-table-win .dice-row .die-scene:first-child .die-cube {
+  animation: none;
+}
