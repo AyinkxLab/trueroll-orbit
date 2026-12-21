@@ -6,7 +6,7 @@ the roll after the bet is placed.
 
 | Part | What works |
 | --- | --- |
-| `contract/` | Escrow, house commit, both reveals, roll, 5x payout, 24h refund, events, TTL bumps, 13 tests |
+| `contract/` | Escrow, house commit, both reveals, roll, 5x payout, 24h refund, events, TTL bumps, 29 tests |
 | `backend/` | Express API over Soroban RPC: health, house state, a game by id, stats, history, plus paid x402 Agent Mode tickets; deploys to Cloudflare Workers |
 | `frontend/` | Real Freighter connect, `place_bet` and `reveal_player` calls, polling, refund button, Agent Mode panel |
 | `agent/` | Headless demo agent that pays the x402 round ticket and plays a full round on testnet |
@@ -36,8 +36,9 @@ dated in git history from 2026-12-15 onward and is listed under "Full Orbit chan
    - a correct guess pays `bet × 5` from the contract balance; a wrong one pays nothing.
 5. If the house never reveals, the player can call `refund` after 24 hours and get the wager back.
 
-The house bot derives its secrets from one seed (`sha256(HOUSE_SECRET:i)`), commits to index `i + 1`
-every run and never reuses a revealed secret.
+The house bot derives its secrets from one seed (`sha256(HOUSE_SECRET:i)`) and, whenever a run
+reveals at least one game, commits to index `i + 1` so a revealed secret is never reused. Quiet runs
+leave the commitment unchanged, which keeps the deterministic index budget for real reveals.
 
 ## Stack
 
@@ -95,9 +96,11 @@ cp .env.example .env      # AGENT_SECRET
 npm start
 ```
 
-The live app is at <https://ayinkxlab.github.io/trueroll-orbit/>. The house bot runs every five
-minutes from GitHub Actions and needs the `HOUSE_SECRET` repository secret plus the `CONTRACT_ID`
-and `STELLAR_RPC_URL` repository variables.
+The live app is at <https://ayinkxlab.github.io/trueroll-orbit/>. Its API is the Cloudflare Worker
+at <https://trueroll-orbit-api.ayinkx.workers.dev>; the Worker cron settles waiting games every
+minute and draws the Daily Draw. The GitHub house-bot workflow (`house.yml`) is a manual/dispatch
+fallback and needs the `HOUSE_SECRET` repository secret plus the `CONTRACT_ID` and `STELLAR_RPC_URL`
+repository variables.
 
 ## Game modes and play features
 
@@ -151,16 +154,22 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Testnet deployment
 
-- Contract: `CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25` (testnet, fresh deployment
-  funded with 5000 XLM; the house bot committed at `GAQRRAKBRBWH23QFE7ZZKWU4Z2MQVG4QZ7DWG44Q2VUCBS7ZQFYTWZRT`).
-- API: <https://trueroll-orbit-api.olayinkaawal00.workers.dev> (Cloudflare Worker with
-  `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`).
+- Contract: `CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25` (testnet, house account
+  `GDAKAA7DNBKNJUCV7PWT5PCQ3CASOE7AD77AIA44GPNVACYE7HL646P6`). Its deployed Wasm predates the
+  Lucky-draw fix in `contract/src/lib.rs` described under [Security notes](#security-notes).
+- API: <https://trueroll-orbit-api.ayinkx.workers.dev> (Cloudflare Worker with
+  `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`,
+  `HOUSE_SECRET`, cron `* * * * *`).
   `/health`, `/api/house` (`acceptingBets: true`), `/api/agent/info` (`enabled: true`) and the unpaid
   402 challenge are live; the deployed config lives in `backend/wrangler.jsonc`.
 - Live app: <https://ayinkxlab.github.io/trueroll-orbit/> with `VITE_API_URL` built from the
-  `API_URL` repository variable.
+  `API_URL` repository variable (`https://trueroll-orbit-api.ayinkx.workers.dev`).
 
-### Verified end-to-end agent round (testnet, 2026-12-15)
+### Verified end-to-end agent round (testnet, 2026-12-15, earlier contract build)
+
+This proof was captured against the earlier testnet deployment (`CDEMGI2A...`, before the current
+contract `CCRC6SLT...` was deployed on 2026-12-17). The ticket is still the one listed by
+`GET /api/agent/rounds`, but a paid round has not yet been re-run against the current contract.
 
 The demo agent (`agent/agent.mjs`, testnet account
 `GCFI35DBNFH7YT6X227DZKU6RLTV7BW56XZBUENV4T7ZLX2HTE4D2UJN`) completed one paid round on testnet:
@@ -200,8 +209,9 @@ The demo agent (`agent/agent.mjs`, testnet account
 ### House reveal delayed
 
 - **Symptom:** A game stays on **Waiting for house reveal** after your player reveal succeeds.
-- **Cause:** The [house bot workflow](.github/workflows/house.yml) runs on a five-minute GitHub Actions schedule and may not have executed yet.
-- **Fix:** Wait up to about five minutes for the next scheduled run (or run `backend/scripts/house.mjs` locally). If the house still has not revealed after 24 hours, you can claim a `refund`.
+- **Cause:** The Worker cron settles waiting games once a minute; in local development the
+  [house bot](.github/workflows/house.yml) or `backend/scripts/house.mjs` must run instead.
+- **Fix:** Wait about a minute for the Worker cron, or run `HOUSE_SECRET=... node backend/scripts/house.mjs` locally. If the house still has not revealed after 24 hours, you can claim a `refund`.
 
 ## Contract interface
 
@@ -262,7 +272,8 @@ flowchart LR
   W -->|read games / build ticket| C
   P -->|RPC reads| C
   P -->|stats, feed, leaderboard| W
-  T[Worker cron every 5 min] -->|workflow_dispatch| B[House bot GitHub Action]
+  T[Worker cron every minute] -->|reveal_house, settle| C
+  T -.->|fallback workflow_dispatch| B[House bot GitHub Action]
   B -->|reveal_house, settle| C
 ```
 
@@ -283,6 +294,10 @@ keys. The house bot is a distinct key that commits and reveals the house secret.
   reduced-motion support.
 - **Submission pack**: `docs/submission.md` holds the DoraHacks Build description and a 2–3 minute
   demo video script.
+
+> Note: the "Verified on testnet" transactions below were captured on earlier testnet contract
+> builds as labelled in each section; the current contract `CCRC6SLT...` is the one used by the live
+> app and has testnet rounds of its own (for example game `#25`).
 
 ## Screenshots
 
@@ -326,6 +341,12 @@ Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery
   with an allowlist only for public testnet contract addresses.
 - **Known limits.** No mainnet deployment, no third-party audit, Worker in-memory rate limiting
   per isolate, Daily Draw relies on the house account holding XLM for payouts.
+- **Lucky 100 multi-pick on the deployed contract.** The Wasm at `CCRC6SLT...` predates the fix in
+  `contract/src/lib.rs`: when the first five draw candidates collide, it reads past the end of the
+  32-byte seed and the reveal traps with `HostError: Error(WasmVm, InvalidAction)`. Game `#5` on
+  testnet is in that state; the player can reclaim the 0.1 XLM with `refund` after 24 hours and the
+  house bot skips it. The source fix (six in-bounds windows plus a collision-safe fallback, with
+  tests) needs a fresh contract deployment to take effect on testnet.
 
 ## Verified on testnet
 

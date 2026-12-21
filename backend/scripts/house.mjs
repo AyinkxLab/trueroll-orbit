@@ -23,11 +23,12 @@ const RPC_URL = process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.
 const PASSPHRASE = Networks.TESTNET;
 const CONTRACT_ID = process.env.CONTRACT_ID || "";
 const HOUSE_SECRET = process.env.HOUSE_SECRET || "";
-const MAX_INDEX = 400;
+// Indexes are only consumed when a reveal rotates the commitment.
+const MAX_INDEX = 2000;
+// Index 400 was the old cap. Its secret may already be public, so rotate off it
+// even if no reveal happened in this run.
+const LEGACY_EXHAUSTED_INDEX = 400;
 const WAITING_FOR_HOUSE = 1;
-const MAX_COMMIT_AGE_SECS = Number(
-  process.env.HOUSE_COMMIT_MAX_AGE_SECS || 3600,
-);
 
 const server = new rpc.Server(RPC_URL);
 const contract = new Contract(CONTRACT_ID);
@@ -90,35 +91,6 @@ async function submit(keypair, func, params = []) {
   return result;
 }
 
-// Newest HouseCommitted event age, or a message when the commitment is stale.
-async function staleCommitment() {
-  const latest = await server.getLatestLedger();
-  // Ledgers close about every five seconds; scan twice the allowed age.
-  const window = Math.ceil((MAX_COMMIT_AGE_SECS * 2) / 5);
-  const startLedger = Math.max(1, latest.sequence - window);
-  const { events } = await server.getEvents({
-    startLedger,
-    limit: 1000,
-    filters: [{ type: "contract", contractIds: [CONTRACT_ID] }],
-  });
-
-  let committedAt = 0;
-  for (const event of events) {
-    const name = String(scValToNative(event.topic[0]) ?? "");
-    if (name !== "house_committed") continue;
-    committedAt = Math.max(committedAt, Date.parse(event.ledgerClosedAt));
-  }
-
-  const limit = `${MAX_COMMIT_AGE_SECS}s`;
-  if (!committedAt) {
-    return `house commitment is older than ${limit}; no HouseCommitted event in the last ${window} ledgers`;
-  }
-  const age = Math.floor((Date.now() - committedAt) / 1000);
-  return age > MAX_COMMIT_AGE_SECS
-    ? `house commitment is ${age}s old (limit ${limit})`
-    : null;
-}
-
 async function main() {
   if (!CONTRACT_ID) throw new Error("CONTRACT_ID is required");
   if (!HOUSE_SECRET) throw new Error("HOUSE_SECRET is required");
@@ -138,14 +110,6 @@ async function main() {
     return;
   }
 
-  // Check before rotating, while the old commitment is still the current one.
-  let stale = null;
-  try {
-    stale = await staleCommitment();
-  } catch (error) {
-    console.warn(`staleness check skipped: ${error.message}`);
-  }
-
   const count = Number(await simulate("get_game_count"));
   let revealed = 0;
   for (let id = 1; id <= count; id += 1) {
@@ -158,26 +122,37 @@ async function main() {
       console.warn(`game ${id} uses an unknown house commitment; skipping`);
       continue;
     }
-    await submit(keypair, "reveal_house", [
-      house,
-      u64(id),
-      bytes32(entry.secret),
-    ]);
-    revealed += 1;
+    try {
+      await submit(keypair, "reveal_house", [
+        house,
+        u64(id),
+        bytes32(entry.secret),
+      ]);
+      revealed += 1;
+    } catch (error) {
+      // One unsettleable game must not block the queue or the rotation.
+      console.warn(`game ${id} skipped: ${error.message}`);
+    }
   }
 
   const currentEntry = secrets.get(current);
+  if (!currentEntry) {
+    throw new Error("current house commitment is unknown; cannot rotate");
+  }
+  // Rotate so the secret that just became public is never used for new bets.
+  // Skipping rotation on quiet runs keeps the index budget for actual reveals.
+  if (revealed === 0 && currentEntry.index !== LEGACY_EXHAUSTED_INDEX) {
+    console.log(`revealed 0 game(s); commitment unchanged at index ${currentEntry.index}`);
+    return;
+  }
   if (currentEntry.index >= MAX_INDEX) {
     throw new Error("commitment index exhausted; raise MAX_INDEX");
   }
-  // Rotate so the secret that just became public is never used for new bets.
   await submit(keypair, "house_commit", [
     house,
     bytes32(commitFor(currentEntry.index + 1)),
   ]);
   console.log(`revealed ${revealed} game(s); committed index ${currentEntry.index + 1}`);
-  // The commitment is fresh again now, but still alert on the stale run.
-  if (stale) throw new Error(stale);
 }
 
 main().catch((error) => {

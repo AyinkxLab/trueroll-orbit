@@ -610,3 +610,32 @@ fn place_bet_reveal_sets_waiting_for_house_and_settles() {
     assert_eq!(game.status, GameStatus::Settled);
     assert_eq!(game.roll, roll);
 }
+
+#[test]
+fn lucky_draws_survive_colliding_windows() {
+    let env = Env::default();
+    // Every window is zero, so the first 5 slots can never fill from windows alone.
+    let draws = lucky_draws(&env, &[0u8; 32]);
+    assert_eq!(draws.len(), 5);
+    for i in 0..5u32 {
+        let value = draws.get(i).unwrap();
+        assert!(value < 100);
+        assert_eq!(draws.first_index_of(&value), Some(i));
+    }
+}
+
+#[test]
+fn lucky_draws_are_five_distinct_numbers() {
+    let env = Env::default();
+    let mut seed = [0u8; 32];
+    for (i, byte) in seed.iter_mut().enumerate() {
+        *byte = (i as u8).wrapping_mul(37).wrapping_add(11);
+    }
+    let draws = lucky_draws(&env, &seed);
+    assert_eq!(draws.len(), 5);
+    for i in 0..5u32 {
+        let value = draws.get(i).unwrap();
+        assert!(value < 100);
+        assert_eq!(draws.first_index_of(&value), Some(i));
+    }
+}

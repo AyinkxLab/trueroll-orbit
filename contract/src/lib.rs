@@ -607,22 +607,7 @@ impl TrueRoll {
                 }
             }
             BET_LUCKY => {
-                let mut picks_drawn: Vec<u32> = Vec::new(&env);
-                let mut tries: u32 = 0;
-                while picks_drawn.len() < 5 {
-                    let candidate = seed_u32(&seed, 8 + ((tries % 8) as usize) * 4) % 100;
-                    if !picks_drawn.contains(candidate) {
-                        picks_drawn.push_back(candidate);
-                    }
-                    tries += 1;
-                    if tries > 200 {
-                        // Deterministic fallback if the seed is degenerate.
-                        let fallback = (picks_drawn.len() * 17 + 3) % 100;
-                        if !picks_drawn.contains(fallback) {
-                            picks_drawn.push_back(fallback);
-                        }
-                    }
-                }
+                let picks_drawn = lucky_draws(&env, &seed);
                 let mut matches_count: u32 = 0;
                 let mut i: u32 = 0;
                 while i < game.picks.len() {
@@ -1037,6 +1022,29 @@ fn xor_bytes(a: &BytesN<32>, b: &BytesN<32>) -> [u8; 32] {
         out[i] = x[i] ^ y[i];
     }
     out
+}
+
+/// Five distinct numbers 0..=99 from the seed's six 4-byte windows, with a
+/// deterministic fallback when those windows collide.
+fn lucky_draws(env: &Env, seed: &[u8; 32]) -> Vec<u32> {
+    let mut picks_drawn: Vec<u32> = Vec::new(env);
+    let mut tries: u32 = 0;
+    while picks_drawn.len() < 5 {
+        // seed[8..32] holds six non-overlapping 4-byte windows.
+        let candidate = seed_u32(seed, 8 + ((tries % 6) as usize) * 4) % 100;
+        if !picks_drawn.contains(candidate) {
+            picks_drawn.push_back(candidate);
+        }
+        tries += 1;
+        if tries > 200 {
+            let mut fallback = (picks_drawn.len() * 17 + 3) % 100;
+            while picks_drawn.contains(fallback) {
+                fallback = (fallback + 1) % 100;
+            }
+            picks_drawn.push_back(fallback);
+        }
+    }
+    picks_drawn
 }
 
 fn seed_u32(seed: &[u8; 32], offset: usize) -> u32 {

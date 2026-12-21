@@ -30,12 +30,14 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - name: Reveal ready games
-        run: node scripts/house.mjs 2>&1 | tee house-bot.log
+        # pipefail so a failing bot fails the job instead of being masked by tee.
+        run: |
+          set -o pipefail
+          node scripts/house.mjs 2>&1 | tee house-bot.log
         env:
           CONTRACT_ID: ${{ vars.CONTRACT_ID }}
           HOUSE_SECRET: ${{ secrets.HOUSE_SECRET }}
           STELLAR_RPC_URL: ${{ vars.STELLAR_RPC_URL }}
-          HOUSE_COMMIT_MAX_AGE_SECS: ${{ vars.HOUSE_COMMIT_MAX_AGE_SECS }}
       - name: Alert on failure
         if: failure()
         env:

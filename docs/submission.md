@@ -16,8 +16,9 @@ no server deciding winners. A browser-side verifier and a Node script re-hash bo
 against the chain and recompute the dice.
 
 **What's in the app.**
-- 12 game modes: Exact 1–6 (5×), Low/High (1.9×), 2-Dice Sum (up to 34×), Coin Flip, Higher/Lower,
-  Rock–Paper–Scissors, Plinko, Lucky Wheel, Crash, Mines and Lucky 100.
+- 14 bet types: Exact 1–6 (5×), Low/High (1.9×), 2-Dice Sum (up to 34×), Coin Flip, Higher/Lower,
+  Rock–Paper–Scissors, Plinko, Lucky Wheel, Crash, Mines, Lucky 100, Roulette and Lucky 100
+  Multi-Pick (1–5 picks).
 - An animated 3D dice table, synthesized sound, confetti, a growing jackpot (2% of losing bets,
   taken by three exact wins in a row), auto-roll, live feed, leaderboard, daily challenge, and a
   "My games" history.
@@ -40,11 +41,15 @@ the commit history between 2026-12-15 and the deadline.
 
 **Live links.**
 - App: https://ayinkxlab.github.io/trueroll-orbit/
-- API: https://trueroll-orbit-api.olayinkaawal00.workers.dev
-- Contract (Stellar Testnet): `CDEMGI2ALNP46BUC3UACKGIIMIX4RTU5HTBJTEZTCRPQZYDYQ6DWSDQX`
+- API: https://trueroll-orbit-api.ayinkx.workers.dev (`/health`, `/api/house`, `/api/agent/info`)
+- Contract (Stellar Testnet): `CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25`
 - Repo: https://github.com/AyinkxLab/trueroll-orbit
 
 **Status.** Testnet only, play-money XLM, unaudited. Not a real-money gambling product.
+Known limitation: the deployed testnet contract predates a Lucky 100 Multi-Pick draw fix in the
+repo source (a rare colliding seed traps `reveal_house`; the wager is refundable after 24h). A paid
+x402 Agent Mode round was verified end to end on the earlier testnet deployment; the Agent API
+endpoints are live on the current Worker.
 
 ## Demo video script (2–3 minutes)
 

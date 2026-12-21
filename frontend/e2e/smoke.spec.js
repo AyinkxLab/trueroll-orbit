@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
   }, ADDRESS);
   // Keep tests hermetic: no Worker calls from the browser.
   await page.route("**/api/**", (route) => route.fulfill({ status: 200, body: "{}" }));
-  await page.route("https://trueroll-orbit-api.olayinkaawal00.workers.dev/**", (route) =>
+  await page.route("https://trueroll-orbit-api.ayinkx.workers.dev/**", (route) =>
     route.fulfill({ status: 200, body: "{}" }),
   );
 });

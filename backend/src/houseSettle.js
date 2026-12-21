@@ -14,7 +14,12 @@ const {
 } = require("@stellar/stellar-sdk");
 
 const PASSPHRASE = Networks.TESTNET;
-const MAX_INDEX = 400;
+// Indexes are only consumed when a reveal rotates the commitment, so 2000 lasts
+// far beyond demo traffic; hashing 0..MAX_INDEX each run is cheap.
+const MAX_INDEX = 2000;
+// Index 400 was the old cap. Its secret may already be public, so rotate off it
+// even if no reveal happened in this run.
+const LEGACY_EXHAUSTED_INDEX = 400;
 const STATUSES = ["WaitingForPlayerReveal", "WaitingForHouseReveal", "Settled", "Refunded"];
 const WAITING_FOR_HOUSE = 1;
 
@@ -156,7 +161,11 @@ async function settleHouse({ contractId, rpcUrl, houseSecret, gameId, log = cons
   if (currentEntry.index >= MAX_INDEX) {
     throw new Error("commitment index exhausted; raise MAX_INDEX");
   }
-  // Rotate so a revealed secret is never accepted for new bets.
+  // Rotate so a revealed secret is never accepted for new bets. Skipping
+  // rotation on quiet runs keeps the index budget for actual reveals.
+  if (revealed === 0 && currentEntry.index !== LEGACY_EXHAUSTED_INDEX) {
+    return { revealed, hashes, committed: `index ${currentEntry.index}` };
+  }
   const commitHash = await submit("house_commit", [
     house,
     bytes32(commitFor(currentEntry.index + 1)),
