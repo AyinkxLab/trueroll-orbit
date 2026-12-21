@@ -175,27 +175,30 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 ### Verified end-to-end agent rounds (testnet, 2026-12-21, current contract)
 
 The [Agent round proof workflow](.github/workflows/agent-round.yml) creates a throwaway testnet
-agent, funds it with `0.1` testnet USDC (trustline tx `264ac2cf7148e65f21d5dbfaede8580f4174972be4b824157d5de04915187a62`,
-USDC transfer tx `f5092b54e6c1a624c5c1c4b69183d3aacb936b19eee10401339ad1e1347de161`), and runs
+agent, funds it with `0.1` testnet USDC (trustline tx `378981b723492fc7229168600f6c43da73d1a0df674f015cdee29a097c096e9d`,
+USDC transfer tx `55e900ffed77aa92ed91add065504b28d16f4d5028dff66a9e498c7bc52c3107`), and runs
 `agent/agent.mjs` for five rounds, one per game family. All five paid the x402 fee with testnet
 USDC, signed `place_bet` and `reveal_player` locally, and were settled by the house bot
-([run 50706064403](https://github.com/AyinkxLab/trueroll-orbit/actions/runs/50706064403), agent
-`GCJIQOSTNMYWHZOQN3PFSSWUHX3OF2ZYFDZ3Y5XYCFDU6XKSXT32BAIC`):
+([run 50764453609](https://github.com/AyinkxLab/trueroll-orbit/actions/runs/50764453609), agent
+`GDIIQTF3NM5P4NUWBO4OEKEM2D5NY3JVNQSDVZ6I7OAMOGC2IXAM6OTD`, on contract
+`CBHHDDVQ...`):
 
 | Game | Mode | x402 settlement tx | place_bet tx | reveal_player tx | Result |
 | --- | --- | --- | --- | --- | --- |
-| #5 | exact | `80c40f13a6f51df5829356052c60c2a93e7521303d61e4063da401473586607d` | `ab670f386546831de488b08a36b4ef7c8152a54247320da01ecad9f68c6b67ee` | `5f8513d494760c640ea190c9d5ae011dd6de65e57e5f461d690be3534821916d` | roll 6, lost |
-| #6 | plinko | `f8fa3644f1b71d2009650f277b8a53497c606ac6e5158491813de52bdf848c69` | `34867f6c3e106957a942e4d20c4d188f10771acd1d3935cac5d946be8ca0fbc6` | `4610778d57fbd4316ec5aced8f727e3b389a072a32076e14040cf75e71b926a1` | won 0.13 XLM |
-| #7 | crash | `d042599fbcf50a635b8e45e3cc788823a2e561c59962c0f8bb4cd53054006895` | `1c50d53cf3c9fd52a8d07ef0ef7ee433e31ada5b6b1e624641f5837913d545c3` | `de94d5fef98c9133096ee6a9c6d39647ddaea00fe372ca00fb405278afd49914` | lost |
-| #8 | mines | `bbfb0e176e98e828daa859f5935e881a90acb44db894bd1edfdbf92ea024f458` | `abbda162aef4dea7aac949aff20990154c83d5f8d9ba7f3dbcd89040614eee04` | `aef4e88cb01f95d64c39c912091ee99cb280bbcdaf65ec46fe6fd8e0e4b066f2` | won 0.19 XLM |
-| #9 | coin | `6358c45300abed9ff18c6bb8847bb89cc189f73eaaac7557bc48b430c5296983` | `678684b91ea4a184945a3d435d1fbd30ef706ffe09007af2fd18837855432376` | `a146fcae776fee4f0255efab0412ff7945bc736ccb1b7277dfb2edf27bf2f22e` | won 0.2 XLM |
+| #1 | exact | `713ada1b3db593073ea3041aad6158fe35f4bc7fa9ce692c34a51b284bb037e4` | `2bfea70d0be3b9300c18e0dd3e0588d5caacf3c06af89620e80dd5c07727efaf` | `5b312a607199cc281b77116eb84785b34030a4454bead35ea7d99330377b275a` | roll 1, lost |
+| #2 | plinko | `64a54505bd8949ddcc9f1281205e49330e705d8e46d2c3b5676fff9b5e08c6a2` | `1ce50d73809b21bdb086b07ffd508b1790d4a1b0b1076a695e9bc632852bcf1f` | `4ba800ffb896a1d5ef06884115c3621a90b3f5e242beacf9ffdc851b8856a4c0` | won 0.07 XLM |
+| #3 | crash | `174df4be942cec0a903bb022128d4b66a0282bdbdce7349bb2a8989435a70eb1` | `2feda76b36bae925faf1c5df0d8f86eab0d986aef921f359d5a3501ddc894534` | `647f71bb796044d8ae10df6ed26bbf107ac8865847c797c55171557f7386c0db` | won 0.2 XLM |
+| #4 | mines | `561777a621aaec69ea8295bfc4fd26abb74f61c8f524715c0f0d24f188e97254` | `d1266a791440972757aec836877bc252864c91d7d44a6d0e8b0542d8744e2c57` | `07273559b11dd0024b5bf1b8a06253243f846efba68f496657bef6a46303514e` | won 0.192 XLM |
+| #5 | coin | `31aed64f0ab919074152033ba952227685fb1ec0b87068d6d4a474c5ecad5124` | `741c1517ec768cabced229eb1962e6633bcb32d43a2d4d5881edb6748055ac96` | `ad9d27fed8697bd46d259baa620d284dd9b33f13eabc3b1c3a394b02a2ad78ee` | roll 1, lost |
 
-Open any hash at `https://stellar.expert/explorer/testnet/tx/<hash>`; `GET /api/game/5` through
-`/api/game/9` and `GET /api/agent/rounds` show the same rounds without secret material.
+Open any hash at `https://stellar.expert/explorer/testnet/tx/<hash>`; `GET /api/game/1` through
+`/api/game/5` and `GET /api/agent/rounds` show the same rounds without secret material.
 
-Earlier, on 2026-12-15, the demo agent (`GCFI35DBNFH7YT6X227DZKU6RLTV7BW56XZBUENV4T7ZLX2HTE4D2UJN`)
-completed a paid round on the first testnet deployment (`CDEMGI2A...`, ticket
-`9650646e-0200-4b62-9ba7-799b3316d8fd`, x402 tx `a5a254179a9aa2113f3c065be740b69d7082913617d4f773c4d868d0d05bdda2`).
+Earlier runs on the superseded `CBSPFB4E...` contract (`GCJIQOSTNMYWHZOQN3PFSSWUHX3OF2ZYFDZ3Y5XYCFDU6XKSXT32BAIC`,
+[run 50706064403](https://github.com/AyinkxLab/trueroll-orbit/actions/runs/50706064403)) and on
+2026-12-15 on the first testnet deployment (`GCFI35DBNFH7YT6X227DZKU6RLTV7BW56XZBUENV4T7ZLX2HTE4D2UJN`,
+ticket `9650646e-0200-4b62-9ba7-799b3316d8fd`, x402 tx `a5a254179a9aa2113f3c065be740b69d7082913617d4f773c4d868d0d05bdda2`)
+followed the same flow.
 
 ## Troubleshooting
 
