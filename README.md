@@ -169,26 +169,30 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 - Live app: <https://ayinkxlab.github.io/trueroll-orbit/> with `VITE_API_URL` built from the
   `API_URL` repository variable (`https://trueroll-orbit-api.ayinkx.workers.dev`).
 
-### Verified end-to-end agent round (testnet, 2026-12-15, earlier contract build)
+### Verified end-to-end agent rounds (testnet, 2026-12-21, current contract)
 
-This proof was captured against the earlier testnet deployment (`CDEMGI2A...`, before the current
-contract `CCRC6SLT...` was deployed on 2026-12-17). The ticket is still the one listed by
-`GET /api/agent/rounds`, but a paid round has not yet been re-run against the current contract.
+The [Agent round proof workflow](.github/workflows/agent-round.yml) creates a throwaway testnet
+agent, funds it with `0.1` testnet USDC (trustline tx `264ac2cf7148e65f21d5dbfaede8580f4174972be4b824157d5de04915187a62`,
+USDC transfer tx `f5092b54e6c1a624c5c1c4b69183d3aacb936b19eee10401339ad1e1347de161`), and runs
+`agent/agent.mjs` for five rounds, one per game family. All five paid the x402 fee with testnet
+USDC, signed `place_bet` and `reveal_player` locally, and were settled by the house bot
+([run 50706064403](https://github.com/AyinkxLab/trueroll-orbit/actions/runs/50706064403), agent
+`GCJIQOSTNMYWHZOQN3PFSSWUHX3OF2ZYFDZ3Y5XYCFDU6XKSXT32BAIC`):
 
-The demo agent (`agent/agent.mjs`, testnet account
-`GCFI35DBNFH7YT6X227DZKU6RLTV7BW56XZBUENV4T7ZLX2HTE4D2UJN`) completed one paid round on testnet:
+| Game | Mode | x402 settlement tx | place_bet tx | reveal_player tx | Result |
+| --- | --- | --- | --- | --- | --- |
+| #5 | exact | `80c40f13a6f51df5829356052c60c2a93e7521303d61e4063da401473586607d` | `ab670f386546831de488b08a36b4ef7c8152a54247320da01ecad9f68c6b67ee` | `5f8513d494760c640ea190c9d5ae011dd6de65e57e5f461d690be3534821916d` | roll 6, lost |
+| #6 | plinko | `f8fa3644f1b71d2009650f277b8a53497c606ac6e5158491813de52bdf848c69` | `34867f6c3e106957a942e4d20c4d188f10771acd1d3935cac5d946be8ca0fbc6` | `4610778d57fbd4316ec5aced8f727e3b389a072a32076e14040cf75e71b926a1` | won 0.13 XLM |
+| #7 | crash | `d042599fbcf50a635b8e45e3cc788823a2e561c59962c0f8bb4cd53054006895` | `1c50d53cf3c9fd52a8d07ef0ef7ee433e31ada5b6b1e624641f5837913d545c3` | `de94d5fef98c9133096ee6a9c6d39647ddaea00fe372ca00fb405278afd49914` | lost |
+| #8 | mines | `bbfb0e176e98e828daa859f5935e881a90acb44db894bd1edfdbf92ea024f458` | `abbda162aef4dea7aac949aff20990154c83d5f8d9ba7f3dbcd89040614eee04` | `aef4e88cb01f95d64c39c912091ee99cb280bbcdaf65ec46fe6fd8e0e4b066f2` | won 0.19 XLM |
+| #9 | coin | `6358c45300abed9ff18c6bb8847bb89cc189f73eaaac7557bc48b430c5296983` | `678684b91ea4a184945a3d435d1fbd30ef706ffe09007af2fd18837855432376` | `a146fcae776fee4f0255efab0412ff7945bc736ccb1b7277dfb2edf27bf2f22e` | won 0.2 XLM |
 
-- Round ticket UUID: `9650646e-0200-4b62-9ba7-799b3316d8fd`, paid via x402 with `0.01` testnet USDC
-  (USDC balance of the `payTo` account rose to `0.0100000`).
-- x402 settlement transaction:
-  [`a5a254179a9aa2113f3c065be740b69d7082913617d4f773c4d868d0d05bdda2`](https://stellar.expert/explorer/testnet/tx/a5a254179a9aa2113f3c065be740b69d7082913617d4f773c4d868d0d05bdda2)
-- `place_bet` transaction:
-  [`0db8394f1b72f80f6e37c1552423d476c8fd0be5590905ae0db3ff0f38fe8fef`](https://stellar.expert/explorer/testnet/tx/0db8394f1b72f80f6e37c1552423d476c8fd0be5590905ae0db3ff0f38fe8fef)
-- `reveal_player` transaction:
-  [`ef9347bdddcb0318904809477b0a09d818fb25aa8dc6931da944d73b528e22dd`](https://stellar.expert/explorer/testnet/tx/ef9347bdddcb0318904809477b0a09d818fb25aa8dc6931da944d73b528e22dd)
-- Game `#1` was settled by the house bot: guess `4`, roll `4`, payout `5,000,000` stroops.
-  `GET /api/game/1` returns `status: "Settled"` and `GET /api/agent/rounds` lists the round without
-  any secret material.
+Open any hash at `https://stellar.expert/explorer/testnet/tx/<hash>`; `GET /api/game/5` through
+`/api/game/9` and `GET /api/agent/rounds` show the same rounds without secret material.
+
+Earlier, on 2026-12-15, the demo agent (`GCFI35DBNFH7YT6X227DZKU6RLTV7BW56XZBUENV4T7ZLX2HTE4D2UJN`)
+completed a paid round on the first testnet deployment (`CDEMGI2A...`, ticket
+`9650646e-0200-4b62-9ba7-799b3316d8fd`, x402 tx `a5a254179a9aa2113f3c065be740b69d7082913617d4f773c4d868d0d05bdda2`).
 
 ## Troubleshooting
 
