@@ -354,12 +354,14 @@ Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery
 - **Secrets handling.** No private key, seed or provider token is committed; gitleaks runs in CI
   with an allowlist only for public testnet contract addresses.
 - **Known limits.** No mainnet deployment, no third-party audit, Worker in-memory rate limiting
-  per isolate, Daily Draw relies on the house account holding XLM for payouts.
+  per isolate, Daily Draw relies on the house account holding XLM for payouts. The USDC table's
+  on-chain bankroll is only 0.72 testnet USDC (80% of the house's remaining testnet USDC), so large
+  USDC wins can exceed the contract balance until more USDC is funded.
 - **Lucky 100 multi-pick draw bounds (fixed).** The earlier contract `CCRC6SLT...` read past the
   32-byte seed when the first five draw candidates collided, so `reveal_house` trapped with
   `HostError: Error(WasmVm, InvalidAction)` on about 1% of seeds (game `#5` on that old contract is
   in that state and was refundable after 24h; the house bot skipped it without blocking the queue).
-  The current contract `CBSPFB4...` is built from the fixed source: six in-bounds 4-byte windows
+  The current contract `CBHHDDVQ...` (and the previous `CBSPFB4...`) is built from the fixed source: six in-bounds 4-byte windows
   plus a collision-safe fallback, covered by `lucky_draws_survive_colliding_windows`.
 - **Commitment rotation.** The Worker cron now rotates the house commitment only after a run that
   actually revealed a game (and once off the old index-400 cap), so an old revealed secret is never
