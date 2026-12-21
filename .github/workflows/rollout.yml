@@ -1,0 +1,63 @@
+name: Rollout contract
+
+# Deploys the wasm in contract/ as a fresh testnet contract owned by the existing
+# house key (repository secret HOUSE_SECRET), registers testnet USDC on it and
+# moves 80% of the house USDC balance into the new contract as bankroll.
+# The new contract id is printed in the job summary and logs; update the
+# CONTRACT_ID repository variable, backend/wrangler.jsonc and redeploy the
+# Worker afterwards.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy fresh testnet contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            contract/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('contract/Cargo.toml') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Build wasm
+        working-directory: contract
+        run: cargo build --target wasm32v1-none --release
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Deploy, register USDC and fund
+        env:
+          TRUEROLL_HOUSE_SECRET: ${{ secrets.HOUSE_SECRET }}
+        run: |
+          set -euo pipefail
+          node backend/scripts/deploy-testnet.mjs --fresh --bankroll 4000 | tee deploy.log
+          contract=$(grep -oE 'contract C[A-Z2-7]{55}' deploy.log | head -n1 | awk '{print $2}')
+          test -n "$contract"
+          echo "new contract: $contract"
+          node backend/scripts/usdc-setup.cjs "$contract" "$TRUEROLL_HOUSE_SECRET"
+          node backend/scripts/usdc-fund.cjs "$contract" "$TRUEROLL_HOUSE_SECRET"
+          {
+            echo "### New testnet contract"
+            echo ""
+            echo '```'
+            echo "CONTRACT_ID=$contract"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
