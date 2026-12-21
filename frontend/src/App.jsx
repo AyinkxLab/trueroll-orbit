@@ -430,8 +430,10 @@ const App = () => {
   }, []);
 
   const chooseMode = (next) => {
-    if (isRolling || isAuto) return;
+    if (isRolling || isAuto || phase === "waiting") return;
     setMode(next);
+    // Drop the previous result so the stage shows the newly picked game at once.
+    setGame(null);
     if (next === "lotto" && betAmount > 10) setBetAmount(10);
     setGuess(null);
     setMinePicks([]);
@@ -693,7 +695,11 @@ const App = () => {
           payout: fromStroops(game.payout),
         }
       : null;
-  const stageMode = result ? (BET_TYPE_MODES[result.betType] ?? "exact") : mode;
+  const stageMode = result
+    ? (BET_TYPE_MODES[result.betType] ?? "exact")
+    : game && BET_TYPE_MODES[game.betType]
+      ? BET_TYPE_MODES[game.betType]
+      : mode;
   const isDiceStage = MODES[stageMode]?.group === "dice";
   const stageRolling =
     isRolling ||
@@ -986,7 +992,7 @@ const App = () => {
                         key={key}
                         type="button"
                         aria-pressed={active}
-                        disabled={isRolling || isAuto}
+                        disabled={isRolling || isAuto || phase === "waiting"}
                         onClick={() => chooseMode(key)}
                         title={`${MODES[key].group === "arcade" ? "Arcade" : "Dice"} · ${MODES[key].hint}`}
                         className={`mode-tile ${arcade ? "mode-tile-arcade" : "mode-tile-dice"} ${active ? "is-active" : ""}`}

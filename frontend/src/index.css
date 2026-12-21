@@ -1218,3 +1218,528 @@ input:focus-visible {
 .metric .text-\[10px\] {
   font-size: 11px;
 }
+
+/* ── Arcade realism pass: physical, state-driven game motion ────────── */
+.arcade-status {
+  margin-top: 0.35rem;
+  max-width: 32rem;
+  text-align: center;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #8ea192;
+}
+.arcade-caption {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #8ea192;
+}
+.arcade-pill {
+  padding: 0.3rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.arcade-pill-gold {
+  background: linear-gradient(145deg, #ffe998, #e8b93c);
+  color: #2a1c02;
+  box-shadow: 0 8px 22px rgba(232, 185, 60, 0.35);
+}
+.arcade-pill-silver {
+  background: linear-gradient(145deg, #ffffff, #b8c4cf);
+  color: #1b232b;
+  box-shadow: 0 8px 22px rgba(184, 196, 207, 0.3);
+}
+.arcade-pill-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #8ea192;
+}
+
+/* Coin: two-sided 3D flip with a ground shadow that breathes with height */
+.coin-arena {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 11.5rem;
+  padding-top: 1.2rem;
+  perspective: 950px;
+}
+.coin-lift {
+  transform-style: preserve-3d;
+}
+.coin-3d {
+  position: relative;
+  width: 8rem;
+  height: 8rem;
+  transform-style: preserve-3d;
+}
+.coin-disc {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 6px solid #f6d365;
+  background: radial-gradient(circle at 34% 28%, #fff8d8, #edc14b 52%, #a9791c 100%);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.28),
+    inset 0 -10px 18px rgba(0, 0, 0, 0.25),
+    0 18px 32px rgba(0, 0, 0, 0.45);
+  backface-visibility: hidden;
+}
+.coin-back {
+  transform: rotateX(180deg);
+  border-color: #cbd5df;
+  background: radial-gradient(circle at 34% 28%, #ffffff, #c2ceda 52%, #78868f 100%);
+}
+.coin-mark {
+  font-size: 3rem;
+  line-height: 1;
+  font-weight: 900;
+  color: #3a2705;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.coin-back .coin-mark {
+  color: #1f2a33;
+}
+.coin-stars {
+  font-size: 0.5rem;
+  letter-spacing: 0.22em;
+  color: rgba(58, 39, 5, 0.45);
+}
+.coin-back .coin-stars {
+  color: rgba(31, 42, 51, 0.45);
+}
+.coin-ground-shadow {
+  width: 6.5rem;
+  height: 0.85rem;
+  margin-top: 0.2rem;
+  border-radius: 999px;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.6), transparent 72%);
+  filter: blur(1px);
+}
+
+/* Cards: dealt from the deck with a 3D flip */
+.card-float {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.card-rank {
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.card-suit {
+  margin-top: 0.15rem;
+  font-size: 1.15rem;
+  line-height: 1;
+  opacity: 0.75;
+}
+.card-corner {
+  position: absolute;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.card-corner-tl {
+  top: 0.4rem;
+  left: 0.5rem;
+}
+.card-corner-br {
+  right: 0.5rem;
+  bottom: 0.4rem;
+  transform: rotate(180deg);
+}
+.playing-card {
+  position: relative;
+  transform-style: preserve-3d;
+}
+.war-vs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+/* Rock paper scissors: hand pads, winner ring, loser dimmed */
+.rps-pad {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(255, 255, 255, 0.07),
+    rgba(255, 255, 255, 0.015)
+  );
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    background-color 0.3s ease,
+    opacity 0.3s ease;
+}
+.rps-pad.is-winner {
+  border-color: rgba(184, 242, 109, 0.6);
+  background: rgba(184, 242, 109, 0.08);
+  box-shadow:
+    0 0 32px rgba(184, 242, 109, 0.35),
+    inset 0 0 18px rgba(184, 242, 109, 0.12);
+}
+.rps-pad.is-loser {
+  opacity: 0.5;
+}
+.rps-hand {
+  display: inline-block;
+  font-size: 3.4rem;
+  line-height: 1;
+}
+
+/* Plinko: steel ball + slots */
+.plinko-ball {
+  position: absolute;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-left: -0.52rem;
+  margin-top: -0.52rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 32% 28%, #fffbe0, #f6c445 55%, #a86f10);
+  box-shadow:
+    0 0 18px rgba(246, 183, 60, 0.75),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+}
+.plinko-bin {
+  padding: 0.65rem 0.25rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.7);
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 900;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    opacity 0.25s ease;
+}
+.plinko-bin.is-active {
+  background: #4ade80;
+  border-color: #4ade80;
+  color: #071008;
+  box-shadow: 0 0 24px rgba(74, 222, 128, 0.55);
+}
+.plinko-bin.is-dim {
+  opacity: 0.42;
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.05);
+  color: #8ea192;
+}
+
+/* Wheel: ticking pointer + centre hub */
+.wheel-scene {
+  position: relative;
+  width: 15rem;
+  height: 15rem;
+}
+.wheel-pointer {
+  position: absolute;
+  top: -0.45rem;
+  left: 50%;
+  z-index: 10;
+  font-size: 1.35rem;
+  color: #f6f7f4;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  transform: translateX(-50%);
+  transform-origin: 50% 10%;
+}
+.wheel-pointer.is-spinning {
+  animation: pointer-tick 0.18s ease-in-out infinite;
+}
+@keyframes pointer-tick {
+  0%,
+  100% {
+    transform: translateX(-50%) rotate(-9deg);
+  }
+  50% {
+    transform: translateX(-50%) rotate(11deg);
+  }
+}
+.wheel-hub {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 3.5rem;
+  height: 3.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 2px solid rgba(184, 242, 109, 0.45);
+  background: #0a130c;
+  font-size: 1.5rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.wheel-scene.is-landed .wheel-disc {
+  box-shadow:
+    0 0 0 3px rgba(184, 242, 109, 0.6),
+    0 0 42px rgba(184, 242, 109, 0.35),
+    0 20px 45px rgba(0, 0, 0, 0.55),
+    inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+
+/* Crash: chart, live multiplier, rocket */
+.crash-stage {
+  position: relative;
+  width: 20rem;
+  height: 11rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(ellipse at 20% 100%, rgba(184, 242, 109, 0.1), transparent 60%),
+    #081009;
+}
+.crash-graph {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.crash-grid-lines {
+  fill: none;
+  stroke: rgba(184, 242, 109, 0.07);
+  stroke-width: 1;
+}
+.crash-readout {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.9rem;
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #c8ff7d;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+.crash-readout.is-crash {
+  color: #fbbf24;
+}
+
+/* Mines: two-sided tiles that scan, then flip in a wave */
+.mine-tile {
+  position: relative;
+  aspect-ratio: 1;
+  perspective: 520px;
+}
+.mine-tile-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.3, 1.35, 0.4, 1);
+}
+.mine-tile.is-open .mine-tile-inner {
+  transform: rotateY(180deg);
+}
+.mine-tile.is-scanning .mine-tile-inner {
+  animation: mine-scan 1.05s ease-in-out infinite;
+  animation-delay: calc(var(--d) * 55ms);
+}
+@keyframes mine-scan {
+  0%,
+  100% {
+    transform: rotateY(0deg);
+  }
+  50% {
+    transform: rotateY(180deg);
+  }
+}
+.mine-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backface-visibility: hidden;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+.mine-front {
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.6);
+}
+.mine-tile.is-scanning .mine-front {
+  background: rgba(184, 242, 109, 0.08);
+  border-color: rgba(184, 242, 109, 0.25);
+  color: #c8ff7d;
+}
+.mine-back {
+  transform: rotateY(180deg);
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+.mine-tile.is-pick .mine-back {
+  background: #b8f26d;
+  border-color: #c8ff7d;
+  color: #071008;
+  box-shadow: 0 0 20px rgba(184, 242, 109, 0.45);
+}
+.mine-tile.is-mine .mine-back {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+.mine-tile.is-mine.is-pick .mine-back {
+  background: rgba(239, 68, 68, 0.45);
+  border-color: rgba(248, 113, 113, 0.8);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.45);
+}
+
+/* Roulette: 37-pocket wheel with an orbiting ball */
+.roulette-scene {
+  position: relative;
+  width: 15rem;
+  height: 15rem;
+  perspective: 900px;
+}
+.roulette-wheel {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 7px solid #3a2a16;
+  box-shadow:
+    0 0 0 3px rgba(246, 211, 101, 0.45),
+    0 22px 46px rgba(0, 0, 0, 0.6),
+    inset 0 0 26px rgba(0, 0, 0, 0.55);
+}
+.roulette-scene.is-landed .roulette-wheel {
+  box-shadow:
+    0 0 0 3px rgba(246, 211, 101, 0.75),
+    0 0 44px rgba(246, 211, 101, 0.3),
+    0 22px 46px rgba(0, 0, 0, 0.6),
+    inset 0 0 26px rgba(0, 0, 0, 0.55);
+}
+.roulette-number {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.5rem;
+  margin-left: -0.75rem;
+  margin-top: -0.35rem;
+  text-align: center;
+  font-size: 0.5rem;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.92);
+  pointer-events: none;
+}
+.roulette-pointer {
+  position: absolute;
+  top: -1.15rem;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  font-size: 1.2rem;
+  color: #f6d365;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.roulette-hub {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 3.6rem;
+  height: 3.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 2px solid rgba(246, 211, 101, 0.55);
+  background: radial-gradient(circle at 35% 30%, #3b2c17, #120d06);
+  font-size: 1.5rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.roulette-ball-orbit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.roulette-ball {
+  position: absolute;
+  top: -0.1rem;
+  left: 50%;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-left: -0.42rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 32% 28%, #ffffff, #cfd6da 60%, #7f8a90);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.6),
+    0 0 12px rgba(255, 255, 255, 0.55);
+}
+.roulette-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  font-size: 1rem;
+  font-weight: 900;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.roulette-chip.is-red {
+  background: #c81e2b;
+}
+.roulette-chip.is-black {
+  background: #15171a;
+}
+.roulette-chip.is-green {
+  background: #0f8a4c;
+}
+
+/* Lucky 100: drawn balls */
+.lucky-ball {
+  display: inline-grid;
+  place-items: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  background: linear-gradient(145deg, #ffffff, #c4d0c6);
+  color: #0a130c;
+  font-size: 1.15rem;
+  font-weight: 900;
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.4),
+    inset 0 -6px 10px rgba(0, 0, 0, 0.12);
+}
+.lucky-ball.is-idle {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.35);
+  box-shadow: none;
+}
+.lucky-ball.is-hit {
+  border-color: #c8ff7d;
+  background: linear-gradient(145deg, #d9ff9e, #8ee25a);
+  color: #071008;
+  box-shadow:
+    0 0 28px rgba(184, 242, 109, 0.55),
+    0 8px 18px rgba(0, 0, 0, 0.35);
+}
