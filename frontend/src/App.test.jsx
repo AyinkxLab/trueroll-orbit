@@ -20,6 +20,8 @@ vi.mock("@stellar/freighter-api", () => ({
 vi.mock("./lib/contract", () => ({
   CONTRACT_ID: "CTEST",
   NETWORK_PASSPHRASE: "Test SDF Network ; September 2015",
+  XLM_TOKEN_ID: "CXLM",
+  USDC_TOKEN_ID: "CUSDC",
   commitHash: vi.fn(),
   fromStroops: (v) => String(Number(v) / 10_000_000),
   getGame: mockGetGame,

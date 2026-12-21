@@ -296,7 +296,7 @@ fn over_under_pays_19_tenths_and_losing_bet_feeds_jackpot() {
     let after = TokenClient::new(&env, &client.get_token()).balance(&player);
     assert!(want_win);
     assert_eq!(after - before, 19_000_000);
-    assert_eq!(client.get_jackpot(), 0);
+    assert_eq!(client.get_jackpot(&client.get_token()), 0);
 }
 
 #[test]
@@ -333,9 +333,9 @@ fn three_exact_wins_in_a_row_take_the_jackpot() {
     let id = client.place_bet(&player, &bet, &BET_EXACT, &wrong, &hash(&env, &lose_ps));
     client.reveal_player(&player, &id, &lose_ps);
     client.reveal_house(&house, &id, &hs);
-    let seeded = client.get_jackpot();
+    let seeded = client.get_jackpot(&client.get_token());
     assert_eq!(seeded, bet * JACKPOT_BPS / 10_000);
-    assert_eq!(client.get_streak(&player), 0);
+    assert_eq!(client.get_streak(&client.get_token(), &player), 0);
 
     for byte in [63u8, 64u8, 65u8] {
         let ps = secret(&env, byte);
@@ -347,8 +347,8 @@ fn three_exact_wins_in_a_row_take_the_jackpot() {
         let after = TokenClient::new(&env, &client.get_token()).balance(&player);
         if byte == 65u8 {
             assert_eq!(after - before, bet * PAYOUT_MULTIPLIER - bet + seeded);
-            assert_eq!(client.get_jackpot(), 0);
-            assert_eq!(client.get_streak(&player), 0);
+            assert_eq!(client.get_jackpot(&client.get_token()), 0);
+            assert_eq!(client.get_streak(&client.get_token(), &player), 0);
         }
     }
 }
@@ -443,11 +443,11 @@ fn war_pays_double_and_pushes_ties() {
         let pc = (seed_u32(&seed, 8) % 13) + 1;
         let hc = (seed_u32(&seed, 12) % 13) + 1;
         if pc == hc {
-            let before = client.get_jackpot();
+            let before = client.get_jackpot(&client.get_token());
             let push = play_arcade(&env, &client, &house, &player, BET_WAR, 1, &tie, &hs);
             assert_eq!(push.roll, push.roll_two);
             assert_eq!(push.payout, ARCADE_BET);
-            assert_eq!(client.get_jackpot(), before);
+            assert_eq!(client.get_jackpot(&client.get_token()), before);
             break;
         }
     }
@@ -466,12 +466,12 @@ fn rps_pays_29_tenths_and_pushes_ties() {
     assert_eq!(win.roll, winning);
     assert_eq!(win.roll_two, house_move);
     assert_eq!(win.payout, 29_000_000);
-    let before = client.get_jackpot();
+    let before = client.get_jackpot(&client.get_token());
     let push = play_arcade(
         &env, &client, &house, &player, BET_RPS, house_move, &ps, &hs,
     );
     assert_eq!(push.payout, ARCADE_BET);
-    assert_eq!(client.get_jackpot(), before);
+    assert_eq!(client.get_jackpot(&client.get_token()), before);
 }
 
 #[test]
@@ -638,4 +638,50 @@ fn lucky_draws_are_five_distinct_numbers() {
         assert!(value < 100);
         assert_eq!(draws.first_index_of(&value), Some(i));
     }
+}
+
+#[test]
+fn jackpot_and_streak_are_kept_per_token() {
+    let env = Env::default();
+    let (client, contract_id, house, player) = deploy(&env);
+    let admin = Address::generate(&env);
+    let usdc = env.register_stellar_asset_contract_v2(admin).address();
+    let usdc_admin = StellarAssetClient::new(&env, &usdc);
+    usdc_admin.mint(&player, &100_000_000);
+    usdc_admin.mint(&contract_id, &1_000_000_000);
+    client.set_usdc_token(&house, &usdc);
+    let xlm = client.get_token();
+
+    let hs = secret(&env, 91u8);
+    client.house_commit(&house, &hash(&env, &hs));
+    let bet = 10_000_000;
+    let share = bet * JACKPOT_BPS / 10_000;
+
+    // Losing XLM bet feeds only the XLM jackpot.
+    let lose_ps = secret(&env, 92u8);
+    let (d1, _) = combine_dice(&lose_ps, &hs);
+    let wrong = if d1 == 6 { 1 } else { d1 + 1 };
+    let id = client.place_bet(&player, &bet, &BET_EXACT, &wrong, &hash(&env, &lose_ps));
+    client.reveal_player(&player, &id, &lose_ps);
+    client.reveal_house(&house, &id, &hs);
+    assert_eq!(client.get_jackpot(&xlm), share);
+    assert_eq!(client.get_jackpot(&usdc), 0);
+
+    // Losing USDC bet feeds only the USDC jackpot.
+    let lose_usdc = secret(&env, 93u8);
+    let (d2, _) = combine_dice(&lose_usdc, &hs);
+    let wrong_usdc = if d2 == 6 { 1 } else { d2 + 1 };
+    let uid = client.place_bet_reveal_usdc(&player, &bet, &BET_EXACT, &wrong_usdc, &lose_usdc);
+    client.reveal_house(&house, &uid, &hs);
+    assert_eq!(client.get_jackpot(&usdc), share);
+    assert_eq!(client.get_jackpot(&xlm), share);
+
+    // A winning XLM bet extends only the XLM streak.
+    let win_ps = secret(&env, 94u8);
+    let (roll, _) = combine_dice(&win_ps, &hs);
+    let wid = client.place_bet(&player, &bet, &BET_EXACT, &roll, &hash(&env, &win_ps));
+    client.reveal_player(&player, &wid, &win_ps);
+    client.reveal_house(&house, &wid, &hs);
+    assert_eq!(client.get_streak(&xlm, &player), 1);
+    assert_eq!(client.get_streak(&usdc, &player), 0);
 }

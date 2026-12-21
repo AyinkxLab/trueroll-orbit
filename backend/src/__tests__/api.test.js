@@ -18,6 +18,7 @@ const fakeContract = (overrides = {}) => ({
   getHouse: jest.fn().mockResolvedValue("GHOUSE"),
   getHouseCommit: jest.fn().mockResolvedValue("abcd"),
   getPayoutMultiplier: jest.fn().mockResolvedValue(5),
+  getJackpots: jest.fn().mockResolvedValue({ xlm: 1_500_000, usdc: 250_000 }),
   getGame: jest.fn().mockResolvedValue(settledGame),
   getRecentGames: jest.fn().mockResolvedValue([settledGame]),
   getStats: jest.fn().mockResolvedValue({
@@ -46,6 +47,8 @@ describe("TrueRoll API", () => {
       houseCommit: "abcd",
       acceptingBets: true,
       payoutMultiplier: 5,
+      jackpots: { xlm: 1_500_000, usdc: 250_000 },
+      jackpotStroops: 1_500_000,
     });
   });
 

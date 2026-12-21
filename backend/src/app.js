@@ -30,18 +30,21 @@ function createApp({ contract, rateLimit, log, tickets, agent, kv } = {}) {
 
   app.get("/api/house", async (_req, res, next) => {
     try {
-      const [house, commit, multiplier, jackpot] = await Promise.all([
+      const [house, commit, multiplier, jackpots] = await Promise.all([
         service.getHouse().catch(() => null),
         service.getHouseCommit().catch(() => null),
         service.getPayoutMultiplier().catch(() => 5),
-        service.getJackpot ? service.getJackpot().catch(() => 0) : 0,
+        service.getJackpots
+          ? service.getJackpots().catch(() => ({ xlm: 0, usdc: 0 }))
+          : { xlm: 0, usdc: 0 },
       ]);
       res.json({
         house,
         houseCommit: commit,
         acceptingBets: Boolean(commit),
         payoutMultiplier: multiplier,
-        jackpotStroops: jackpot,
+        jackpots,
+        jackpotStroops: jackpots.xlm ?? 0,
         minBetStroops: 1_000_000,
       });
     } catch (error) {

@@ -1,5 +1,6 @@
 const {
   Account,
+  Address,
   BASE_FEE,
   Contract,
   Networks,
@@ -121,9 +122,20 @@ class ContractService {
     return Number(multiplier ?? 5);
   }
 
-  async getJackpot() {
-    const value = await this.read("get_jackpot");
-    return Number(value ?? 0);
+  // The contract keys jackpots by bet token, so each table has its own pot.
+  async getJackpots() {
+    const [xlmToken, usdcToken] = await Promise.all([
+      this.read("get_token").catch(() => null),
+      this.getUsdcToken().catch(() => null),
+    ]);
+    const jackpot = (token) =>
+      token
+        ? this.read("get_jackpot", [new Address(token).toScVal()])
+            .then((value) => Number(value ?? 0))
+            .catch(() => 0)
+        : 0;
+    const [xlm, usdc] = await Promise.all([jackpot(xlmToken), jackpot(usdcToken)]);
+    return { xlm, usdc };
   }
 
   async getLeaderboard(limit = 50, token = null) {

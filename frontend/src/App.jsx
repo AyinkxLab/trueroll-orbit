@@ -55,6 +55,8 @@ import { playLose, playRoll, playWin } from "./lib/sound";
 import {
   CONTRACT_ID,
   NETWORK_PASSPHRASE,
+  USDC_TOKEN_ID,
+  XLM_TOKEN_ID,
   fromStroops,
   getGame,
   getHouseCommit,
@@ -218,7 +220,8 @@ const App = () => {
   const [settled, setSettled] = useState([]);
   const [liveGames, setLiveGames] = useState([]);
   const [leaders, setLeaders] = useState([]);
-  const [jackpot, setJackpot] = useState(0);
+  // Separate on-chain jackpots per table (the contract keys them by bet token).
+  const [jackpots, setJackpots] = useState({ xlm: 0, usdc: 0 });
   const [soundOn, setSoundOn] = useState(true);
   const [autoRounds, setAutoRounds] = useState(3);
   const [autoLeft, setAutoLeft] = useState(0);
@@ -346,8 +349,13 @@ const App = () => {
         }
         if (houseRes.ok) {
           const house = await houseRes.json();
-          if (active && Number.isFinite(house.jackpotStroops)) {
-            setJackpot(house.jackpotStroops);
+          if (active && house.jackpots && typeof house.jackpots === "object") {
+            setJackpots({
+              xlm: Number(house.jackpots.xlm) || 0,
+              usdc: Number(house.jackpots.usdc) || 0,
+            });
+          } else if (active && Number.isFinite(house.jackpotStroops)) {
+            setJackpots({ xlm: house.jackpotStroops, usdc: 0 });
           }
         }
       } catch {
@@ -735,14 +743,21 @@ const App = () => {
     { wagered: 0, profit: 0, wins: 0, count: 0 },
   );
 
-  // On-chain win streak counts every winning game mode (pushes don't break it).
-  const [onChainStreak, setOnChainStreak] = useState(0);
+  // On-chain win streak is tracked per table (keyed by the bet token).
+  const [onChainStreaks, setOnChainStreaks] = useState({ xlm: 0, usdc: 0 });
   useEffect(() => {
     if (!address) return undefined;
     let active = true;
+    const table = token;
     const load = () =>
-      getStreak(address)
-        .then((value) => active && setOnChainStreak(Number(value) || 0))
+      getStreak(address, table === "usdc" ? USDC_TOKEN_ID : XLM_TOKEN_ID)
+        .then((value) => {
+          if (!active) return;
+          const next = Number(value) || 0;
+          setOnChainStreaks((prev) =>
+            prev[table] === next ? prev : { ...prev, [table]: next },
+          );
+        })
         .catch(() => {});
     load();
     const timer = setInterval(load, 10000);
@@ -750,7 +765,8 @@ const App = () => {
       active = false;
       clearInterval(timer);
     };
-  }, [address, phase, settled.length]);
+  }, [address, phase, settled.length, token]);
+  const onChainStreak = onChainStreaks[token] ?? 0;
   // Fall back to local history only while the chain read is loading.
   const localStreak = (() => {
     const ordered = [...tokenSettled].sort((a, b) => b.id - a.id);
@@ -763,6 +779,7 @@ const App = () => {
     return count;
   })();
   const streak = address ? Math.max(onChainStreak, localStreak) : 0;
+  const jackpot = isUsdcTable ? jackpots.usdc : jackpots.xlm;
 
   const feedItems = (() => {
     const onTable = (item) => Boolean(item) && isUsdcGame(item) === isUsdcTable;
@@ -1693,11 +1710,13 @@ const App = () => {
                 <span className="text-3xl font-black tracking-tighter text-amber-300">
                   {Number(fromStroops(jackpot)).toFixed(2)}
                 </span>
-                <span className="text-xs font-bold text-muted">shared on-chain pool</span>
+                <span className="text-xs font-bold text-muted">
+                  on-chain {activeSymbol} pot
+                </span>
               </div>
               <p className="text-[10px] text-muted font-medium mt-1">
-                The contract keeps one jackpot across both tables. 2% of every losing bet
-                feeds it; three wins in a row on your table takes it, paid in{" "}
+                Each table has its own on-chain jackpot. 2% of every losing {activeSymbol}{" "}
+                bet feeds this pot; three {activeSymbol} wins in a row takes it, paid in{" "}
                 {activeSymbol}.
               </p>
             </motion.div>
@@ -2148,7 +2167,7 @@ const App = () => {
             </div>
             <div className="metric">
               <p className="text-[9px] font-black uppercase tracking-widest text-muted mb-1">
-                Jackpot (shared pool)
+                Jackpot ({activeSymbol} table)
               </p>
               <p className="text-2xl font-black text-amber-300">
                 {Number(fromStroops(jackpot)).toFixed(2)}

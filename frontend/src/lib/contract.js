@@ -61,8 +61,10 @@ export async function getHouse() {
   return readValue("get_house");
 }
 
-export async function getJackpot() {
-  const value = await readValue("get_jackpot");
+export async function getJackpot(token = XLM_TOKEN_ID) {
+  const value = await readValue("get_jackpot", [addressValue(token)]).catch(
+    () => undefined,
+  );
   return value === undefined ? 0 : Number(value);
 }
 
@@ -71,10 +73,11 @@ export async function getHouseCommit() {
   return commit ? toHex(commit) : null;
 }
 
-export async function getStreak(player) {
-  const value = await readValue("get_streak", [addressValue(player)]).catch(
-    () => undefined,
-  );
+export async function getStreak(player, token = XLM_TOKEN_ID) {
+  const value = await readValue("get_streak", [
+    addressValue(token),
+    addressValue(player),
+  ]).catch(() => undefined);
   return value === undefined ? 0 : Number(value);
 }
 
@@ -103,6 +106,7 @@ export function normalizeGame(raw) {
   };
 }
 
+export const XLM_TOKEN_ID = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 export const USDC_TOKEN_ID = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 export const isUsdcGame = (game) =>
   String(game?.token || "").startsWith(USDC_TOKEN_ID.slice(0, 12));

@@ -97,8 +97,8 @@ pub enum DataKey {
     Game(u64),
     GameCount,
     HouseCommit,
-    Jackpot,
-    Streak(Address),
+    Jackpot(Address),
+    Streak(Address, Address),
 }
 
 #[contractevent]
@@ -631,38 +631,31 @@ impl TrueRoll {
             _ => return Err(DiceError::InvalidBetType),
         };
 
-        let mut jackpot: i128 = env.storage().instance().get(&DataKey::Jackpot).unwrap_or(0);
+        // Each bet token (XLM table, USDC table) has its own jackpot and streaks.
+        let jackpot_key = DataKey::Jackpot(game.token.clone());
+        let streak_key = DataKey::Streak(game.token.clone(), game.player.clone());
+        let mut jackpot: i128 = env.storage().instance().get(&jackpot_key).unwrap_or(0);
 
         if won {
             // Any winning game extends the streak; pushes leave it untouched.
             if !is_push {
-                let streak: u32 = env
-                    .storage()
-                    .instance()
-                    .get(&DataKey::Streak(game.player.clone()))
-                    .unwrap_or(0);
+                let streak: u32 = env.storage().instance().get(&streak_key).unwrap_or(0);
                 let next = streak.saturating_add(1);
                 if next >= STREAK_FOR_JACKPOT && jackpot > 0 {
                     payout = payout.checked_add(jackpot).ok_or(DiceError::Overflow)?;
                     jackpot = 0;
-                    env.storage()
-                        .instance()
-                        .set(&DataKey::Streak(game.player.clone()), &0u32);
+                    env.storage().instance().set(&streak_key, &0u32);
                 } else {
-                    env.storage()
-                        .instance()
-                        .set(&DataKey::Streak(game.player.clone()), &next);
+                    env.storage().instance().set(&streak_key, &next);
                 }
             }
         } else if !is_push && payout == 0 {
-            env.storage()
-                .instance()
-                .set(&DataKey::Streak(game.player.clone()), &0u32);
+            env.storage().instance().set(&streak_key, &0u32);
             jackpot = jackpot
                 .checked_add(checked_mul_div(game.bet_amount, JACKPOT_BPS, 10_000)?)
                 .ok_or(DiceError::Overflow)?;
         }
-        env.storage().instance().set(&DataKey::Jackpot, &jackpot);
+        env.storage().instance().set(&jackpot_key, &jackpot);
 
         if payout > 0 {
             let token = token::Client::new(&env, &game.token);
@@ -760,14 +753,19 @@ impl TrueRoll {
         MAX_BET
     }
 
-    pub fn get_jackpot(env: Env) -> i128 {
-        env.storage().instance().get(&DataKey::Jackpot).unwrap_or(0)
-    }
-
-    pub fn get_streak(env: Env, player: Address) -> u32 {
+    /// Jackpot for one table, keyed by the bet token (XLM SAC or USDC SAC).
+    pub fn get_jackpot(env: Env, token: Address) -> i128 {
         env.storage()
             .instance()
-            .get(&DataKey::Streak(player))
+            .get(&DataKey::Jackpot(token))
+            .unwrap_or(0)
+    }
+
+    /// Win streak for one player on one table, keyed by the bet token.
+    pub fn get_streak(env: Env, token: Address, player: Address) -> u32 {
+        env.storage()
+            .instance()
+            .get(&DataKey::Streak(token, player))
             .unwrap_or(0)
     }
 
