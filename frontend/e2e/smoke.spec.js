@@ -50,9 +50,9 @@ test("renders the redesigned shell, connects a mock wallet and exposes the modes
 
   for (const label of [
     "Exact",
-    "Low 1–3",
-    "High 4–6",
-    "2 Dice Sum",
+    "Low",
+    "High",
+    "2 Dice",
     "Coin Flip",
     "Plinko",
     "Crash",

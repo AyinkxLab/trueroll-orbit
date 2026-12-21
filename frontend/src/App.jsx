@@ -70,8 +70,6 @@ const HISTORY_KEY = "trueroll:games";
 const EXPLORER = "https://stellar.expert/explorer/testnet/contract/";
 const DICE = [1, 2, 3, 4, 5, 6];
 const SUMS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const DICE_MODE_KEYS = MODE_KEYS.filter((key) => MODES[key].group === "dice");
-const ARCADE_MODE_KEYS = MODE_KEYS.filter((key) => MODES[key].group === "arcade");
 const NO_GUESS_MODES = ["low", "high", "plinko", "wheel"];
 const MODE_EMOJI = {
   exact: "🎯",
@@ -85,7 +83,24 @@ const MODE_EMOJI = {
   wheel: "🎡",
   crash: "🚀",
   mines: "💎",
+  roulette: "🎰",
   lotto: "🎱",
+};
+
+const MODE_TILE_LABELS = {
+  exact: "Exact",
+  low: "Low",
+  high: "High",
+  sum: "2 Dice",
+  coin: "Coin Flip",
+  war: "Hi / Lo",
+  rps: "RPS",
+  plinko: "Plinko",
+  wheel: "Wheel",
+  crash: "Crash",
+  mines: "Mines",
+  roulette: "Roulette",
+  lotto: "Lucky 100",
 };
 
 const MODE_TAGLINES = {
@@ -100,6 +115,7 @@ const MODE_TAGLINES = {
   wheel: "Spin the 12-segment wheel — up to 3×",
   crash: "Pick a multiplier and cash out before the crash",
   mines: "Pick 3 safe tiles on a 5×5 board — 1.9×",
+  roulette: "Pick a number or an outside bet — up to 36×",
   lotto: "Match the lucky number from 0 to 99 — 90×",
 };
 
@@ -846,7 +862,7 @@ const App = () => {
         <motion.div
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-3 sm:gap-6 shrink-0"
+          className="flex items-center gap-3 sm:gap-6 shrink-0 ml-auto"
         >
           <button
             type="button"
@@ -890,17 +906,17 @@ const App = () => {
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="stage p-8 sm:p-12 flex flex-col items-center"
+              className="stage p-6 sm:p-8 flex flex-col items-center"
             >
-              <div className="w-full flex justify-between items-start mb-10">
+              <div className="w-full flex justify-between items-start mb-6">
                 <div>
-                  <h2 className="text-4xl md:text-5xl font-black mb-2 tracking-tighter">
+                  <h2 className="text-3xl md:text-4xl font-black mb-1.5 tracking-tighter">
                     Predict & Roll
                   </h2>
-                  <p className="text-muted text-base md:text-lg font-medium">
+                  <p className="text-muted text-sm md:text-base font-medium">
                     {MODES[mode].hint}
                   </p>
-                  <p className="mt-3 max-w-xl text-xs sm:text-sm text-white/65 leading-relaxed rounded-xl border border-primary/15 bg-primary/[0.04] px-4 py-3">
+                  <p className="mt-2.5 max-w-2xl text-xs sm:text-[13px] text-white/70 leading-relaxed rounded-xl border border-primary/15 bg-primary/[0.04] px-3.5 py-2.5">
                     <span className="text-primary font-black uppercase tracking-widest text-[10px] mr-2">
                       How to play
                     </span>
@@ -946,54 +962,49 @@ const App = () => {
                 </div>
               </div>
 
-              {/* Game mode tabs */}
-              <div id="modes" className="w-full max-w-4xl space-y-2 mb-10">
-                <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted">
-                  Dice
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {DICE_MODE_KEYS.map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={mode === key}
-                      disabled={isRolling || isAuto}
-                      onClick={() => chooseMode(key)}
-                      className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
-                        mode === key
-                          ? "bg-white text-black border-white"
-                          : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
-                      }`}
-                    >
-                      {MODES[key].label}
-                    </button>
-                  ))}
+              {/* Game mode picker: dice first, then arcade */}
+              <div id="modes" className="w-full max-w-4xl mb-8">
+                <div className="flex items-center justify-between mb-2.5 px-0.5">
+                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-muted">
+                    13 games
+                  </p>
+                  <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Dice
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-secondary" /> Arcade
+                    </span>
+                  </div>
                 </div>
-                <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted pt-2">
-                  Arcade
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {ARCADE_MODE_KEYS.map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={mode === key}
-                      disabled={isRolling || isAuto}
-                      onClick={() => chooseMode(key)}
-                      className={`px-3 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-all focus-visible ${
-                        mode === key
-                          ? "bg-secondary text-black border-secondary"
-                          : "bg-white/5 border-white/5 text-muted hover:border-white/20 hover:text-white"
-                      }`}
-                    >
-                      {MODES[key].label}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2">
+                  {MODE_KEYS.map((key) => {
+                    const active = mode === key;
+                    const arcade = MODES[key].group === "arcade";
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={active}
+                        disabled={isRolling || isAuto}
+                        onClick={() => chooseMode(key)}
+                        title={`${MODES[key].group === "arcade" ? "Arcade" : "Dice"} · ${MODES[key].hint}`}
+                        className={`mode-tile ${arcade ? "mode-tile-arcade" : "mode-tile-dice"} ${active ? "is-active" : ""}`}
+                      >
+                        <span className="mode-tile-icon" aria-hidden="true">
+                          {MODE_EMOJI[key] ?? "🎲"}
+                        </span>
+                        <span className="mode-tile-label">
+                          {MODE_TILE_LABELS[key] ?? MODES[key].label}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Result stage */}
-              <div className="relative mb-16 flex items-center justify-center w-full">
+              <div className="relative mb-12 flex items-center justify-center w-full">
                 {isDiceStage ? (
                   <DiceRoller
                     rolling={stageRolling}

@@ -37,7 +37,11 @@ const Die = ({ value, rolling, delay = 0, size = "lg" }) => {
  * single-die modes show the first die prominently and the second dimmed.
  */
 const DiceRoller = ({ rolling, roll, rollTwo, isSum, won, settled }) => (
-  <div className={`dice-table ${won ? "dice-table-win" : ""}`}>
+  <div
+    className={`dice-table ${rolling ? "dice-table-rolling" : ""} ${
+      won && settled ? "dice-table-win" : ""
+    } ${settled && !won ? "dice-table-lost" : ""}`}
+  >
     <Die value={roll} rolling={rolling || !settled} delay={0} />
     <Die
       value={rollTwo}
@@ -45,10 +49,14 @@ const DiceRoller = ({ rolling, roll, rollTwo, isSum, won, settled }) => (
       delay={120}
       size={isSum ? "lg" : "sm"}
     />
-    {isSum && settled && <div className="dice-sum-badge">SUM {roll + rollTwo}</div>}
+    {isSum && settled && (
+      <div key={`sum-${roll}-${rollTwo}`} className="dice-sum-badge">
+        SUM {roll + rollTwo}
+      </div>
+    )}
     {won && settled && (
-      <div className="confetti" aria-hidden="true">
-        {Array.from({ length: 18 }, (_, i) => (
+      <div key={`win-${roll}-${rollTwo}`} className="confetti" aria-hidden="true">
+        {Array.from({ length: 26 }, (_, i) => (
           <span key={i} style={{ "--i": i }} />
         ))}
       </div>
