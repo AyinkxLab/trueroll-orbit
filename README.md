@@ -111,7 +111,8 @@ repository variables.
   **Lucky 100** (pick 0-99, pays 90x).
 - Every outcome is derived deterministically from XOR of the committed player and house secrets, so all games share the
   same commit-reveal fairness model (no extra house trust, no oracle).
-- **Jackpot**: 2% of every losing bet goes into the pot; three wins in a row in any game mode on the same player takes it automatically inside `reveal_house` (paid on-chain with the normal payout). Ties/pushes keep the streak, losses reset it. The streak shown in the UI is read from the contract's `get_streak`.
+- **Separate XLM and USDC tables.** The home page has an XLM / USDC table switch; feed, leaderboard, stats, wallet view, jackpot and win streak are all scoped to the active table. On-chain each bet token has its own jackpot (`get_jackpot(token)`) and its own per-player win streak (`get_streak(token, player)`), so the two tables never share a pot.
+- **Jackpot**: 2% of every losing bet on a table goes into that table's pot; three wins in a row in any game mode on the same player and table takes it automatically inside `reveal_house` (paid on-chain in the table's token with the normal payout). Ties/pushes keep the streak, losses reset it. The streak shown in the UI is read from the contract's `get_streak`.
 - **Animated 3D dice** (dice modes) and animated arcade result stages (coin, cards, plinko board, wheel, rocket, mines grid),
   synthesized sound effects, win confetti, share-result button.
 - **Live players feed**, **top-players leaderboard** and **auto-roll** (run 2, 3 or 5 rounds with one click).
@@ -156,11 +157,13 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Testnet deployment
 
-- Contract: `CBSPFB4EP3AN72JFYRRPGAMANI77OQBJVBXKLCQQGHENNXJSR6F7JLMB` (testnet, deployed
-  2026-12-21 from `contract/` with the Lucky-draw fix, house account
-  `GDAKAA7DNBKNJUCV7PWT5PCQ3CASOE7AD77AIA44GPNVACYE7HL646P6`, 4000 XLM and 16 testnet USDC
-  bankroll; USDC token registered by tx `2c6785057619df4e033dfcd13d1c8c33409b2180f24f77c01c77d7580b593bee`).
-  The previous contract `CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25` is superseded.
+- Contract: `CBHHDDVQB7SSJCRCXZH5WAMF6XJFDB2YEAW6MTDLFIAAT7FOB3SEN443` (testnet, deployed
+  2026-12-21 from `contract/` with per-token jackpot/streak and the Lucky-draw fix, house account
+  `GDAKAA7DNBKNJUCV7PWT5PCQ3CASOE7AD77AIA44GPNVACYE7HL646P6`, 4000 XLM and 0.72 testnet USDC
+  bankroll; USDC token registered by tx `ad3a6d1ed65f59eff9741aa6121a99b9d391acf9d1e2cd96e7bed8d39fb3c12b`,
+  USDC funding tx `323c2e591eecc4291e8e1ca6d9953945542b7ba739eba41c2779134a9b9fa566`).
+  Earlier contracts `CBSPFB4E...` and `CCRC6SLT...` are superseded. `/api/house` returns
+  `jackpots: { xlm, usdc }` plus the legacy `jackpotStroops` (XLM pot).
 - API: <https://trueroll-orbit-api.ayinkx.workers.dev> (Cloudflare Worker with
   `AGENT_KV`, `AGENT_X402_PAY_TO = GARBXO4W5M7R5MWKQEXE4UYEC4SVFDWCPEIZMQCU3B3UDEV4XYEIPP5`,
   `HOUSE_SECRET`, cron `* * * * *`).
@@ -304,8 +307,8 @@ keys. The house bot is a distinct key that commits and reveals the house secret.
   demo video script.
 
 > Note: the "Verified on testnet" transactions below were captured on earlier testnet contract
-> builds as labelled in each section; the current contract `CCRC6SLT...` is the one used by the live
-> app and has testnet rounds of its own (for example game `#25`).
+> builds as labelled in each section; the current contract is
+> `CBHHDDVQB7SSJCRCXZH5WAMF6XJFDB2YEAW6MTDLFIAAT7FOB3SEN443` (see the agent-round proof table above).
 
 ## Screenshots
 

@@ -42,14 +42,15 @@ verifier) is in the commit history between 2026-12-15 and the deadline.
 **Live links.**
 - App: https://ayinkxlab.github.io/trueroll-orbit/
 - API: https://trueroll-orbit-api.ayinkx.workers.dev (`/health`, `/api/house`, `/api/agent/info`)
-- Contract (Stellar Testnet): `CBSPFB4EP3AN72JFYRRPGAMANI77OQBJVBXKLCQQGHENNXJSR6F7JLMB`
+- Contract (Stellar Testnet): `CBHHDDVQB7SSJCRCXZH5WAMF6XJFDB2YEAW6MTDLFIAAT7FOB3SEN443`
 - Repo: https://github.com/AyinkxLab/trueroll-orbit
 
 **Status.** Testnet only, play-money XLM and testnet USDC, unaudited. Not a real-money gambling
-product. The contract was redeployed on 2026-12-21 with the Lucky 100 Multi-Pick draw fix and
-16 testnet USDC bankroll registered; proofs for the current contract are in the README. Five paid
-x402 Agent Mode rounds (exact, plinko, crash, mines, coin) were verified end to end on the current
-contract via https://github.com/AyinkxLab/trueroll-orbit/actions/runs/50706064403.
+product. The contract was redeployed on 2026-12-21 with fully separate XLM and USDC tables (per-token
+jackpot and per-token win streak), the Lucky 100 Multi-Pick draw fix and USDC bankroll registered;
+proofs for the current contract are in the README. Five paid x402 Agent Mode rounds (exact, plinko,
+crash, mines, coin) were verified end to end through the Agent API; the latest run is linked in the
+README.
 
 ## Demo video script (2–3 minutes)
 
