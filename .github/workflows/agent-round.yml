@@ -64,7 +64,7 @@ jobs:
           } >> "$GITHUB_ENV"
           curl --fail --silent --show-error "https://friendbot.stellar.org/?addr=${agent_address}" > /dev/null
           echo "funded XLM with friendbot"
-          AGENT_SECRET="$agent_secret" node scripts/fund-agent.cjs 1
+          AGENT_SECRET="$agent_secret" node scripts/fund-agent.cjs 0.1
       - name: Run demo agent
         working-directory: agent
         env:
