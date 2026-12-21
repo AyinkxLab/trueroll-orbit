@@ -158,7 +158,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
   `GDAKAA7DNBKNJUCV7PWT5PCQ3CASOE7AD77AIA44GPNVACYE7HL646P6`). Its deployed Wasm predates the
   Lucky-draw fix in `contract/src/lib.rs` described under [Security notes](#security-notes).
 - API: <https://trueroll-orbit-api.ayinkx.workers.dev> (Cloudflare Worker with
-  `AGENT_KV`, `AGENT_X402_PAY_TO = GBXQED6Z3VJBBZSQXBFDGRZOJNFYHHEEJQOUQO7RJ4YS5677GLK7TLY7`,
+  `AGENT_KV`, `AGENT_X402_PAY_TO = GARBXO4W5M7R5MWKQEXE4UYEC4SVFDWCPEIZMQCU3B3UDEV4XYEIPP5`,
   `HOUSE_SECRET`, cron `* * * * *`).
   `/health`, `/api/house` (`acceptingBets: true`), `/api/agent/info` (`enabled: true`) and the unpaid
   402 challenge are live; the deployed config lives in `backend/wrangler.jsonc`.
