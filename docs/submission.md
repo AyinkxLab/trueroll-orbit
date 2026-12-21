@@ -42,14 +42,12 @@ the commit history between 2026-12-15 and the deadline.
 **Live links.**
 - App: https://ayinkxlab.github.io/trueroll-orbit/
 - API: https://trueroll-orbit-api.ayinkx.workers.dev (`/health`, `/api/house`, `/api/agent/info`)
-- Contract (Stellar Testnet): `CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25`
+- Contract (Stellar Testnet): `CBSPFB4EP3AN72JFYRRPGAMANI77OQBJVBXKLCQQGHENNXJSR6F7JLMB`
 - Repo: https://github.com/AyinkxLab/trueroll-orbit
 
-**Status.** Testnet only, play-money XLM, unaudited. Not a real-money gambling product.
-Known limitation: the deployed testnet contract predates a Lucky 100 Multi-Pick draw fix in the
-repo source (a rare colliding seed traps `reveal_house`; the wager is refundable after 24h). A paid
-x402 Agent Mode round was verified end to end on the earlier testnet deployment; the Agent API
-endpoints are live on the current Worker.
+**Status.** Testnet only, play-money XLM and testnet USDC, unaudited. Not a real-money gambling
+product. The contract was redeployed on 2026-12-21 with the Lucky 100 Multi-Pick draw fix and
+16 testnet USDC bankroll registered; proofs for the current contract are in the README.
 
 ## Demo video script (2–3 minutes)
 

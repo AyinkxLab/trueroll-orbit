@@ -38,6 +38,24 @@ const toHex = (value) => {
 };
 
 /**
+ * Decide whether a settle run must publish a fresh commitment. Rotation is only
+ * needed when a secret was revealed, or once to move off the legacy index 400.
+ * Throws when a needed rotation would exceed MAX_INDEX.
+ */
+function shouldRotateCommitment({
+  revealed,
+  currentIndex,
+  maxIndex = MAX_INDEX,
+  legacyExhaustedIndex = LEGACY_EXHAUSTED_INDEX,
+}) {
+  if (revealed === 0 && currentIndex !== legacyExhaustedIndex) return false;
+  if (currentIndex >= maxIndex) {
+    throw new Error("commitment index exhausted; raise MAX_INDEX");
+  }
+  return true;
+}
+
+/**
  * Reveals the house secret for every game waiting on it and rotates the
  * commitment. Safe to call from the Worker cron or a frontend trigger: the
  * function is idempotent and skips games another caller already settled.
@@ -158,12 +176,9 @@ async function settleHouse({ contractId, rpcUrl, houseSecret, gameId, log = cons
 
   const currentEntry = secrets.get(current);
   if (!currentEntry) return { revealed, hashes, committed: "unknown" };
-  if (currentEntry.index >= MAX_INDEX) {
-    throw new Error("commitment index exhausted; raise MAX_INDEX");
-  }
   // Rotate so a revealed secret is never accepted for new bets. Skipping
   // rotation on quiet runs keeps the index budget for actual reveals.
-  if (revealed === 0 && currentEntry.index !== LEGACY_EXHAUSTED_INDEX) {
+  if (!shouldRotateCommitment({ revealed, currentIndex: currentEntry.index })) {
     return { revealed, hashes, committed: `index ${currentEntry.index}` };
   }
   const commitHash = await submit("house_commit", [
@@ -178,4 +193,4 @@ async function settleHouse({ contractId, rpcUrl, houseSecret, gameId, log = cons
   };
 }
 
-module.exports = { settleHouse };
+module.exports = { settleHouse, shouldRotateCommitment, MAX_INDEX, LEGACY_EXHAUSTED_INDEX };

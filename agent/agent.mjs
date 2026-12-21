@@ -87,12 +87,13 @@ async function invoke(server, passphrase, contractId, player, keypair, method, a
   return submit(server, prepared);
 }
 
-async function playRound({ config, keypair, server, httpClient, client }) {
+async function playRound({ config, keypair, server, httpClient, client, mode }) {
   const { apiUrl, network, rpcUrl } = config;
   const player = keypair.publicKey();
   const query = new URLSearchParams({
     player,
-    guess: String(config.guess),
+    mode,
+    guess: String(config.guessFor(mode)),
     wager: String(config.wagerStroops),
   });
   const { ticket, settle } = await payForTicket({
@@ -139,6 +140,7 @@ async function playRound({ config, keypair, server, httpClient, client }) {
   }
 
   return {
+    mode,
     roundId: ticket.roundId,
     gameId,
     x402Settlement: settle,
@@ -163,7 +165,8 @@ async function main() {
 
   console.log(`Agent ${signer.address} playing ${config.rounds} round(s) on ${config.apiUrl}`);
   for (let i = 1; i <= config.rounds; i += 1) {
-    const result = await playRound({ config, keypair, server, httpClient, client });
+    const mode = config.modes[(i - 1) % config.modes.length];
+    const result = await playRound({ config, keypair, server, httpClient, client, mode });
     console.log(`Round ${i}/${config.rounds}:`, JSON.stringify(result));
   }
 }

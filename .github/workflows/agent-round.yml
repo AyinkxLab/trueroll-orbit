@@ -1,0 +1,68 @@
+name: Agent round proof
+
+# Runs the demo agent end to end against the live Worker on testnet: generates a
+# throwaway agent key, funds it with XLM (friendbot) and testnet USDC (from the
+# house account), then plays paid x402 rounds. The agent secret is discarded
+# after the run; tx hashes are printed in the log.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "Number of rounds"
+        default: "5"
+      modes:
+        description: "Comma list of modes cycled per round"
+        default: "exact,plinko,crash,mines,coin"
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    name: Paid x402 agent rounds on testnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            agent/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Install agent dependencies
+        working-directory: agent
+        run: npm ci
+      - name: Create and fund throwaway agent
+        working-directory: backend
+        env:
+          HOUSE_SECRET: ${{ secrets.HOUSE_SECRET }}
+          API_URL: https://trueroll-orbit-api.ayinkx.workers.dev
+          AGENT_ROUNDS: ${{ inputs.rounds }}
+          AGENT_MODES: ${{ inputs.modes }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const { Keypair } = require("@stellar/stellar-sdk");
+            const fs = require("fs");
+            const kp = Keypair.random();
+            console.log(`::add-mask::${kp.secret()}`);
+            fs.appendFileSync(process.env.GITHUB_ENV, `AGENT_SECRET=${kp.secret()}\nAGENT_ADDRESS=${kp.publicKey()}\n`);
+            console.log("agent address", kp.publicKey());
+          '
+          echo "ROUNDS=$AGENT_ROUNDS" >> "$GITHUB_ENV"
+          echo "MODES=$AGENT_MODES" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error "https://friendbot.stellar.org/?addr=${AGENT_ADDRESS}" > /dev/null
+          echo "funded XLM with friendbot"
+          node scripts/fund-agent.cjs 1
+      - name: Run demo agent
+        working-directory: agent
+        env:
+          API_URL: https://trueroll-orbit-api.ayinkx.workers.dev
+          SETTLE_TIMEOUT_MS: "240000"
+        run: npm start

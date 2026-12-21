@@ -18,16 +18,14 @@ import {
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
+import houseSettle from "../src/houseSettle.js";
+
+const { shouldRotateCommitment, MAX_INDEX } = houseSettle;
 
 const RPC_URL = process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
 const PASSPHRASE = Networks.TESTNET;
 const CONTRACT_ID = process.env.CONTRACT_ID || "";
 const HOUSE_SECRET = process.env.HOUSE_SECRET || "";
-// Indexes are only consumed when a reveal rotates the commitment.
-const MAX_INDEX = 2000;
-// Index 400 was the old cap. Its secret may already be public, so rotate off it
-// even if no reveal happened in this run.
-const LEGACY_EXHAUSTED_INDEX = 400;
 const WAITING_FOR_HOUSE = 1;
 
 const server = new rpc.Server(RPC_URL);
@@ -141,12 +139,9 @@ async function main() {
   }
   // Rotate so the secret that just became public is never used for new bets.
   // Skipping rotation on quiet runs keeps the index budget for actual reveals.
-  if (revealed === 0 && currentEntry.index !== LEGACY_EXHAUSTED_INDEX) {
+  if (!shouldRotateCommitment({ revealed, currentIndex: currentEntry.index })) {
     console.log(`revealed 0 game(s); commitment unchanged at index ${currentEntry.index}`);
     return;
-  }
-  if (currentEntry.index >= MAX_INDEX) {
-    throw new Error("commitment index exhausted; raise MAX_INDEX");
   }
   await submit(keypair, "house_commit", [
     house,

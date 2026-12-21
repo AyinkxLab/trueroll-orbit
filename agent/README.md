@@ -38,7 +38,8 @@ AGENT_SECRET=S... npm start
 | `AGENT_SECRET` | yes | - | Testnet secret key that pays the x402 fee and signs bets |
 | `API_URL` | no | deployed Worker | Agent Mode API base URL |
 | `ROUNDS` | no | `1` | How many rounds to play |
-| `GUESS` | no | `4` | Dice guess, 1-6 |
+| `MODES` | no | `exact` | Comma list of modes cycled across rounds: `exact, low, high, sum, coin, war, rps, plinko, wheel, crash, mines, lotto` |
+| `GUESS` | no | per-mode default | Overrides the guess for every mode (for example `4` for exact, `20` for crash) |
 | `WAGER_STROOPS` | no | `1000000` | Bet size in stroops (min 1 XLM = 1000000) |
 | `X402_NETWORK` | no | `stellar:testnet` | Must stay `stellar:testnet` |
 | `STELLAR_RPC_URL` | no | testnet RPC | Soroban RPC endpoint |

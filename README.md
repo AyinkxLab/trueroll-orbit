@@ -138,7 +138,9 @@ Everything below is new work added for Stellar Hacks: Full Orbit on top of the i
   token, a copyable demo-agent command and recent agent rounds polled every 5 seconds.
 - Demo agent: `agent/agent.mjs` (`cd agent && npm install && AGENT_SECRET=S... npm start`). It uses
   `@x402/fetch` + `@x402/stellar` to pay the 402 challenge, then signs both contract calls locally.
-  See `agent/README.md` for the testnet USDC faucet and trustline prerequisites.
+  `MODES=exact,plinko,crash,mines,coin ROUNDS=5` cycles one round through each mode (each mode has a
+  valid default guess; `GUESS` overrides it). See `agent/README.md` for the testnet USDC faucet and
+  trustline prerequisites.
 
 Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.env`):
 
@@ -154,9 +156,11 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 
 ### Testnet deployment
 
-- Contract: `CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25` (testnet, house account
-  `GDAKAA7DNBKNJUCV7PWT5PCQ3CASOE7AD77AIA44GPNVACYE7HL646P6`). Its deployed Wasm predates the
-  Lucky-draw fix in `contract/src/lib.rs` described under [Security notes](#security-notes).
+- Contract: `CBSPFB4EP3AN72JFYRRPGAMANI77OQBJVBXKLCQQGHENNXJSR6F7JLMB` (testnet, deployed
+  2026-12-21 from `contract/` with the Lucky-draw fix, house account
+  `GDAKAA7DNBKNJUCV7PWT5PCQ3CASOE7AD77AIA44GPNVACYE7HL646P6`, 4000 XLM and 16 testnet USDC
+  bankroll; USDC token registered by tx `2c6785057619df4e033dfcd13d1c8c33409b2180f24f77c01c77d7580b593bee`).
+  The previous contract `CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25` is superseded.
 - API: <https://trueroll-orbit-api.ayinkx.workers.dev> (Cloudflare Worker with
   `AGENT_KV`, `AGENT_X402_PAY_TO = GARBXO4W5M7R5MWKQEXE4UYEC4SVFDWCPEIZMQCU3B3UDEV4XYEIPP5`,
   `HOUSE_SECRET`, cron `* * * * *`).
@@ -341,16 +345,34 @@ Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery
   with an allowlist only for public testnet contract addresses.
 - **Known limits.** No mainnet deployment, no third-party audit, Worker in-memory rate limiting
   per isolate, Daily Draw relies on the house account holding XLM for payouts.
-- **Lucky 100 multi-pick on the deployed contract.** The Wasm at `CCRC6SLT...` predates the fix in
-  `contract/src/lib.rs`: when the first five draw candidates collide, it reads past the end of the
-  32-byte seed and the reveal traps with `HostError: Error(WasmVm, InvalidAction)`. Game `#5` on
-  testnet is in that state; the player can reclaim the 0.1 XLM with `refund` after 24 hours and the
-  house bot skips it. The source fix (six in-bounds windows plus a collision-safe fallback, with
-  tests) needs a fresh contract deployment to take effect on testnet.
+- **Lucky 100 multi-pick draw bounds (fixed).** The earlier contract `CCRC6SLT...` read past the
+  32-byte seed when the first five draw candidates collided, so `reveal_house` trapped with
+  `HostError: Error(WasmVm, InvalidAction)` on about 1% of seeds (game `#5` on that old contract is
+  in that state and was refundable after 24h; the house bot skipped it without blocking the queue).
+  The current contract `CBSPFB4...` is built from the fixed source: six in-bounds 4-byte windows
+  plus a collision-safe fallback, covered by `lucky_draws_survive_colliding_windows`.
+- **Commitment rotation.** The Worker cron now rotates the house commitment only after a run that
+  actually revealed a game (and once off the old index-400 cap), so an old revealed secret is never
+  reused and the 2000-index budget is spent on real settlements, not idle minutes.
+
+## Path to mainnet
+
+TrueRoll is a testnet demo and none of the following exists yet: a third-party security audit of
+the contract and house bot, a licensed operator with jurisdiction and responsible-gambling review,
+a solvency/bankroll model and reserve attestation, mainnet USDC liquidity, KMS/HSM custody for the
+house key with rotation drills, monitoring and paging for the settle cron and commitment budget,
+and real-user tests with money at stake. The repo is structured so those are additions, not
+rewrites: the contract is the source of truth, the Worker only builds transactions/reads state, and
+the house key can move to a signer service without touching player flows.
 
 ## Verified on testnet
 
-> The table and jackpot proof below were captured on the previous build `CB726KU5GGSPEILN3X2CCVBKL5NXDULOGL2Y4QBEC7F2KL6PGMUCJJBB` (identical payout rules). The current contract `CCRC6SLTJH6IN7FL7PTOGCNUK5EYO2CT4P73AA54YKDBEZ4RUFUQQD25` adds one-signature `place_bet_reveal`; its first verified round settled immediately: `place_bet_reveal` tx `8e92332c5b3340781705a1833d8424935dfeb1e3c6e406479e5b8bdf76e7be56`, house settle txs `2a3ddfa16fa5a2d4d5135406d48ab84ff522bff51b736088657a98e20ff2ade8`, `303931dc175c8c8931499dd54aa552892dcd38fab6600ddac3e9b5453ab64eb3`.
+> The table and jackpot proof below were captured on the build before `CCRC6SLT...` (identical
+> payout rules); the `CCRC6SLT...` round and the older agent round were captured on that contract,
+> which is now superseded by `CBSPFB4EP3AN72JFYRRPGAMANI77OQBJVBXKLCQQGHENNXJSR6F7JLMB`. Proofs for
+> the current contract are added below as they are captured.
+>
+> On `CCRC6SLT...`, `place_bet_reveal` settled immediately: `place_bet_reveal` tx `8e92332c5b3340781705a1833d8424935dfeb1e3c6e406479e5b8bdf76e7be56`, house settle txs `2a3ddfa16fa5a2d4d5135406d48ab84ff522bff51b736088657a98e20ff2ade8`, `303931dc175c8c8931499dd54aa552892dcd38fab6600ddac3e9b5453ab64eb3`. 
 
 Captured on 2026-12-16 by `backend/scripts/prove-testnet.mjs`; raw data in `docs/proof.json` and `docs/proof-jackpot.json`. All transactions are on Stellar Testnet and can be opened at
 `https://stellar.expert/explorer/testnet/tx/<hash>`.
