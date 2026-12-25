@@ -100,8 +100,14 @@ function createApp({ contract, rateLimit, log, tickets, agent, kv } = {}) {
     if (!process.env.HOUSE_SECRET) {
       return res.status(503).json({ error: "House settlement is not configured" });
     }
+    // Public callers may only ask for one specific game. The full-history scan
+    // and commitment rotation belong to the cron, not to unauthenticated traffic.
+    const rawGameId = typeof req.query.gameId === "string" ? req.query.gameId : "";
+    const gameId = /^[1-9]\d*$/.test(rawGameId) ? Number(rawGameId) : NaN;
+    if (!Number.isSafeInteger(gameId)) {
+      return res.status(400).json({ error: "gameId must be a positive integer" });
+    }
     try {
-      const gameId = Number(req.query.gameId) || undefined;
       const { settleHouse } = require("./houseSettle");
       const result = await settleHouse({
         contractId: process.env.CONTRACT_ID,

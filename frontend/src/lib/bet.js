@@ -230,12 +230,12 @@ export function describeOutcome(game) {
 }
 
 /** Text announced by screen readers when a game changes state. */
-export function describeGame(game) {
+export function describeGame(game, symbol = "XLM") {
   if (!game) return "";
 
   if (game.status === "Settled") {
     const result =
-      game.payout > 0 ? `You won ${game.payout / 10_000_000} XLM` : "You lost";
+      game.payout > 0 ? `You won ${game.payout / 10_000_000} ${symbol}` : "You lost";
     return `Game ${game.id} settled. ${describeOutcome(game)}. ${result}.`;
   }
   if (game.status === "Refunded") {

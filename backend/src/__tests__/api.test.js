@@ -123,6 +123,31 @@ describe("TrueRoll API", () => {
     expect(res.headers["retry-after"]).toBeDefined();
   });
 
+  it("rejects a settle call without a single positive integer gameId", async () => {
+    const previous = process.env.HOUSE_SECRET;
+    process.env.HOUSE_SECRET = "configured-for-test";
+    try {
+      const app = createApp({ contract: fakeContract() });
+      for (const query of [
+        "",
+        "?gameId=abc",
+        "?gameId=0",
+        "?gameId=-3",
+        "?gameId=1.5",
+        "?gameId=1e3",
+        "?gameId=0x10",
+        "?gameId=9007199254740993",
+      ]) {
+        const res = await request(app).post(`/api/settle${query}`);
+        expect(res.status).toBe(400);
+        expect(res.body.error).toMatch(/gameId/);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.HOUSE_SECRET;
+      else process.env.HOUSE_SECRET = previous;
+    }
+  });
+
   it("echoes an X-Request-Id and logs one structured line per request", async () => {
     const log = jest.fn();
     const res = await request(createApp({ contract: fakeContract(), log })).get("/health");

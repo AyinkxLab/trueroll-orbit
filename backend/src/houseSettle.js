@@ -14,9 +14,9 @@ const {
 } = require("@stellar/stellar-sdk");
 
 const PASSPHRASE = Networks.TESTNET;
-// Indexes are only consumed when a reveal rotates the commitment, so 2000 lasts
+// Indexes are only consumed when a reveal rotates the commitment, so 20000 lasts
 // far beyond demo traffic; hashing 0..MAX_INDEX each run is cheap.
-const MAX_INDEX = 2000;
+const MAX_INDEX = 20000;
 // Index 400 was the old cap. Its secret may already be public, so rotate off it
 // even if no reveal happened in this run.
 const LEGACY_EXHAUSTED_INDEX = 400;
@@ -24,6 +24,20 @@ const STATUSES = ["WaitingForPlayerReveal", "WaitingForHouseReveal", "Settled", 
 const WAITING_FOR_HOUSE = 1;
 
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest();
+
+// Building the commit -> (index, secret) map is pure for a given HOUSE_SECRET, so
+// keep it per isolate instead of re-hashing 20k indices on every public settle call.
+let cachedSecrets = null;
+function secretsFor(houseSecret) {
+  if (cachedSecrets && cachedSecrets.houseSecret === houseSecret) return cachedSecrets.map;
+  const secretFor = (index) => sha256(`${houseSecret}:${index}`);
+  const map = new Map();
+  for (let index = MAX_INDEX; index >= 0; index -= 1) {
+    map.set(sha256(secretFor(index)).toString("hex"), { index, secret: secretFor(index) });
+  }
+  cachedSecrets = { houseSecret, map };
+  return map;
+}
 const u64 = (value) => nativeToScVal(BigInt(value), { type: "u64" });
 const bytes32 = (bytes) => xdr.ScVal.scvBytes(bytes);
 const toHex = (value) => {
@@ -110,10 +124,7 @@ async function settleHouse({ contractId, rpcUrl, houseSecret, gameId, log = cons
 
   const secretFor = (index) => sha256(`${houseSecret}:${index}`);
   const commitFor = (index) => sha256(secretFor(index));
-  const secrets = new Map();
-  for (let index = MAX_INDEX; index >= 0; index -= 1) {
-    secrets.set(commitFor(index).toString("hex"), { index, secret: secretFor(index) });
-  }
+  const secrets = secretsFor(houseSecret);
 
   // Fast path used by the game page: settle just the requested game with no
   // full-history scan and no commitment rotation (the cron does both).

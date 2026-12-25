@@ -1,25 +1,33 @@
 # TrueRoll
 
-A provably fair dice game on Stellar. Players bet on a number from 1 to 6; the result comes from
-combining a player secret and a house secret with a commit-reveal scheme, so neither side can change
-the roll after the bet is placed.
+A provably fair dice and arcade betting game on Stellar (testnet). Every mode shares one commit-reveal
+engine: the player secret and the house secret are both committed before the reveal, and the outcome
+comes from `XOR(player_secret, house_secret)`, so neither side can change the result after the bet is
+placed.
+
+> **Built for Stellar Hacks: Full Orbit (work dated 2026-12-15 onward).** The imported TrueRoll
+> baseline (MIT, © 2026 Ayinkx) was a six-outcome exact-dice game with a read-only API. Everything
+> under [Full Orbit changes](#full-orbit-changes-built-2026-12-15-onward) was built for the hackathon:
+> x402 Agent Mode, the Cloudflare Worker + KV cron, 13 additional bet types, separate XLM/USDC tables
+> with per-token jackpot and streak, Daily Draw, the fairness verifier and the rebuilt UI shell.
+> `docs/submission.md` holds the DoraHacks description and demo script.
 
 | Part | What works |
 | --- | --- |
-| `contract/` | Escrow, house commit, both reveals, roll, 5x payout, 24h refund, events, TTL bumps, 29 tests |
-| `backend/` | Express API over Soroban RPC: health, house state, a game by id, stats, history, plus paid x402 Agent Mode tickets; deploys to Cloudflare Workers |
-| `frontend/` | Real Freighter connect, `place_bet` and `reveal_player` calls, polling, refund button, Agent Mode panel |
+| `contract/` | Escrow, house commit, player/house reveal, 14 bet types, per-token jackpot + streak, 24h refund, events, TTL bumps, 30 tests |
+| `backend/` | Express API over Soroban RPC: health, house state, games, stats, history, leaderboard, Daily Draw, paid x402 Agent Mode tickets; deploys to Cloudflare Workers with a per-minute cron |
+| `frontend/` | Freighter connect, all 14 game modes, XLM/USDC table switch, jackpot/streak display, fairness verifier, Daily Draw, Agent Mode panel |
 | `agent/` | Headless demo agent that pays the x402 round ticket and plays a full round on testnet |
-| `backend/scripts/house.mjs` | House bot that rotates its commitment and reveals games waiting on the house |
+| `backend/scripts/house.mjs` | Fallback house bot that rotates its commitment and reveals games waiting on the house |
 
-The roll is only decided once the house reveals, so a player cannot see the outcome before committing.
-The contract is unaudited testnet software; see [Security](#security).
+The outcome is only decided once the house reveals, so a player cannot see it before committing, and a
+player who never reveals cannot lose. The contract is unaudited testnet software; see [Security](#security).
 
 ## Provenance
 
-The initial commit imports the TrueRoll baseline (MIT, © 2026 Ayinkx). Everything described in this
-README as of the import is that existing baseline; new work built for Stellar Hacks: Full Orbit is
-dated in git history from 2026-12-15 onward and is listed under "Full Orbit changes" in this README.
+The initial commit (`6021dd8`, 2026-12-15) imports the TrueRoll baseline (MIT, © 2026 Ayinkx). New
+work built for Stellar Hacks: Full Orbit is dated in git history from 2026-12-15 onward and is listed
+first under [Full Orbit changes](#full-orbit-changes-built-2026-12-15-onward).
 
 ## How the game works
 
@@ -104,11 +112,13 @@ repository variables.
 
 ## Game modes and play features
 
-- **Dice:** **Exact 1-6** (5x), **Low 1-3 / High 4-6** (1.9x) and **Two-dice Sum 2-12** (odds table, ~96% RTP).
+- **Dice:** **Exact 1-6** (5x), **Low 1-3 / High 4-6** (1.9x) and **Two-dice Sum 2-12** (pays 5x-34x by sum; RTP 83.3%-94.4%).
 - **Arcade:** **Coin Flip** (2x), **Higher / Lower** card war (2x, ties push), **Rock Paper Scissors** (2.9x, ties push),
-  **Plinko** (8 rows, bins 0.4x-13x), **Lucky Wheel** (12 segments, up to 3x), **Crash** (pick a 1.5x-10x cash-out target;
-  win if the crash point reaches it, 97% RTP), **Mines** (pick 3 safe tiles on a 5x5 board with 5 mines, 1.9x) and
-  **Lucky 100** (pick 0-99, pays 90x).
+  **Plinko** (8 rows, bins 0.4x-13x), **Lucky Wheel** (12 segments, up to 3x), **Crash** (pick a 1.1x-10x cash-out target;
+  win if the crash point reaches it, 97% RTP), **Mines** (pick 3 safe tiles on a 5x5 board with 5 mines, 1.9x),
+  **Roulette** (0-36 straight pays 36x; red/black/even/odd/low/high pay 2x), **Lucky 100** (pick 0-99, pays 90x) and
+  **Lucky 100 Multi-Pick** (1-5 picks, pays 2x-200x for matching draws). Payout tables live in
+  `contract/src/lib.rs`; the house edge varies by mode (Lucky Multi-Pick is the most house-favourable).
 - Every outcome is derived deterministically from XOR of the committed player and house secrets, so all games share the
   same commit-reveal fairness model (no extra house trust, no oracle).
 - **Separate XLM and USDC tables.** The home page has an XLM / USDC table switch; feed, leaderboard, stats, wallet view, jackpot and win streak are all scoped to the active table. On-chain each bet token has its own jackpot (`get_jackpot(token)`) and its own per-player win streak (`get_streak(token, player)`), so the two tables never share a pot.
@@ -118,6 +128,7 @@ repository variables.
 - **Live players feed**, **top-players leaderboard** and **auto-roll** (run 2, 3 or 5 rounds with one click).
 - Agent Mode (x402) accepts `mode=exact|low|high|sum|coin|war|rps|plinko|wheel|crash|mines|lotto` on
   `GET /api/agent/round`.
+
 ## Full Orbit changes (built 2026-12-15 onward)
 
 Everything below is new work added for Stellar Hacks: Full Orbit on top of the imported baseline.
@@ -152,7 +163,7 @@ Environment variables for the Agent Mode API (Worker vars/secrets or `backend/.e
 | `X402_PRICE` | `$0.01` | Price per round ticket in testnet USDC |
 | `X402_TOKEN_CONTRACT` | testnet USDC `CBIELTK6...QDAMA` | SEP-41 asset used by the exact scheme |
 | `X402_FACILITATOR_URL` | `https://www.x402.org/facilitator` | Coinbase testnet facilitator |
-| `AGENT_MIN_WAGER_STROOPS` | `1000000` | Minimum round wager (1 XLM) |
+| `AGENT_MIN_WAGER_STROOPS` | `1000000` | Minimum round wager (0.1 XLM) |
 | `CONTRACT_ID` | - | Deployed TrueRoll contract the tickets target |
 
 ### Testnet deployment
@@ -194,6 +205,28 @@ USDC, signed `place_bet` and `reveal_player` locally, and were settled by the ho
 Open any hash at `https://stellar.expert/explorer/testnet/tx/<hash>`; `GET /api/game/1` through
 `/api/game/5` and `GET /api/agent/rounds` show the same rounds without secret material.
 
+### Verified on the current contract: 11 Coin Flip rounds and a jackpot (testnet, 2026-12-25, current contract)
+
+Player `GAXSH7JFX7IOX2X6UTIBU3RRBSSHO2MA6SDNKHXLHVXI2ZZHAIW6MGBP` played 11 Coin Flip rounds
+(`0.1 XLM` each, `place_bet_reveal` with one signature) on the current contract
+`CBHHDDVQ...`. Each round was settled by `POST /api/settle?gameId=<id>`, which uses the Worker's house
+key to send the same `reveal_house` transaction the per-minute cron sends. Raw data for all 11 games
+(including player secrets and both tx hashes per round) is in
+[`docs/proof-current-contract.json`](docs/proof-current-contract.json).
+
+| Game | Guess | Result | place_bet_reveal tx | house reveal / settle hash |
+| --- | --- | --- | --- | --- |
+| #7 | 0 | lost | `18e98d7815ce35ed2f612f07899b1c8c5d3e284cb1a2148fdee44f2bab61223c` | `a19600398c59bd255b8ebaf40f16d405accffd1b2c6e48b1bc2e95e077ddbf26` |
+| #9 | 1 | won 0.2 XLM (streak 1) | `acbc481d79ed4e0c8f531022db34e9897ff82429112a892a06b4ba4cbc8e4e9f` | `219dd556c53af97adf99518fd33041f53ad5a5157dcef75b48dfd76bfbc74368` |
+| #14 | 0 | lost | `604de84abed9a75b2965bd4ef5ebe8b46733ab722e103773dc1e503b7f8ff9e6` | `986822d2125cfa69231f7bb8f803de147654b4aedc9ead4a9ef73009cdfeecbe` |
+| #15 | 0 | won 0.2 XLM (streak 1) | `0e0d2023e38159be3d2b95d7b5604c45c790dcc1975866730e0bead68b31f18c` | `4027f6b3e6e156291e7774e845896706ef18305f37e0bf0a250a0c927a4b7353` |
+| #16 | 1 | won 0.2 XLM (streak 2) | `912f580186f15a9263e2865e4f830cc94dc5bfb5b309ddc2e1f6bb5f5c565ae7` | `74f371226e62fe904e01b869eed7ded7a37a657dc1bb540e9a936778200e245d` |
+| **#17** | 1 | **jackpot: 0.214 XLM (streak 3)** | `71b870a1dfb2d8428c2f3fdd41a329e675c2d7147dbe821388fd534a770f6cc9` | `60377c4b930f98113dbd7cf3441cd320c722e836402b66cd095ce487ee225713` |
+
+Game #17 paid `2,140,000` stroops = `0.2 XLM` normal 2x payout + `0.014 XLM` jackpot; the losing
+rounds in the run (and earlier bets) had added 2% of each stake to the XLM pot. `GET /api/game/7` through `GET /api/game/17`
+return the same games; open any hash at `https://stellar.expert/explorer/testnet/tx/<hash>`.
+
 Earlier runs on the superseded `CBSPFB4E...` contract (`GCJIQOSTNMYWHZOQN3PFSSWUHX3OF2ZYFDZ3Y5XYCFDU6XKSXT32BAIC`,
 [run 50706064403](https://github.com/AyinkxLab/trueroll-orbit/actions/runs/50706064403)) and on
 2026-12-15 on the first testnet deployment (`GCFI35DBNFH7YT6X227DZKU6RLTV7BW56XZBUENV4T7ZLX2HTE4D2UJN`,
@@ -233,20 +266,29 @@ followed the same flow.
 | --- | --- | --- |
 | `initialize` | `house: Address`, `token: Address` | `Result<(), DiceError>` |
 | `house_commit` | `house: Address`, `commit: BytesN<32>` | `Result<(), DiceError>` |
-| `place_bet` | `player: Address`, `bet_amount: i128`, `player_guess: u32`, `player_commit: BytesN<32>` | `Result<u64, DiceError>` |
+| `place_bet` | `player: Address`, `bet_amount: i128`, `bet_type: u32` (0-13), `player_guess: u32`, `player_commit: BytesN<32>` | `Result<u64, DiceError>` |
+| `place_bet_usdc` | same as `place_bet`, escrowed in the registered USDC token | `Result<u64, DiceError>` |
+| `place_bet_reveal` / `place_bet_reveal_usdc` | `player: Address`, `bet_amount: i128`, `bet_type: u32`, `player_guess: u32`, `player_secret: BytesN<32>` | `Result<u64, DiceError>` |
+| `place_bet_reveal_lucky` / `place_bet_reveal_lucky_usdc` | `player: Address`, `bet_amount: i128`, `picks: Vec<u32>`, `player_secret: BytesN<32>` | `Result<u64, DiceError>` |
 | `reveal_player` | `player: Address`, `game_id: u64`, `player_secret: BytesN<32>` | `Result<(), DiceError>` |
-| `reveal_house` | `house: Address`, `game_id: u64`, `house_secret: BytesN<32>` | `Result<u32, DiceError>` |
+| `reveal_house` | `house: Address`, `game_id: u64`, `house_secret: BytesN<32>` | `Result<u32, DiceError>` (roll / outcome) |
 | `refund` | `player: Address`, `game_id: u64` | `Result<(), DiceError>` |
+| `set_usdc_token` | `house: Address`, `token: Address` | `Result<(), DiceError>` |
 | `get_game` | `game_id: u64` | `Option<Game>` |
-| `get_game_count` / `get_house` / `get_token` | - | `u64` / `Address` / `Address` |
+| `get_game_count` / `get_house` / `get_token` / `get_usdc_token` | - | `u64` / `Address` / `Address` / `Option<Address>` |
 | `get_house_commit` | - | `Option<BytesN<32>>` |
+| `get_jackpot` / `get_streak` | `token: Address` / `token: Address`, `player: Address` | `i128` / `u32` |
+| `sum_multiplier` | `guess: u32` (2-12) | `i128` |
 | `payout_multiplier` | - | `i128` (5) |
 | `max_bet` | - | `i128` (1,000 XLM) |
 
-`Game` carries the id, player, bet, guess, both commitments, status, roll, payout and timestamp.
-Status is one of `WaitingForPlayerReveal`, `WaitingForHouseReveal`, `Settled` or `Refunded`.
+`Game` carries the id, player, bet, type, guess, both commitments, status, roll, payout, token,
+picks, draws and timestamp. Status is one of `WaitingForPlayerReveal`, `WaitingForHouseReveal`,
+`Settled` or `Refunded`.
 
-Amounts are in stroops (1 XLM = 10,000,000 stroops). Bets are between 0.1 and 1,000 XLM.
+Amounts are in stroops (1 XLM = 10,000,000 stroops). Bets are between 0.1 and 1,000 XLM, except
+Lucky Multi-Pick, which is capped at 10 XLM on-chain. The one-signature `*_reveal*` calls set the
+player's commit to `sha256(player_secret)` and move the game straight to `WaitingForHouseReveal`.
 
 ## Checks
 
@@ -261,8 +303,9 @@ CI runs the same commands plus a wasm release build and a gitleaks scan.
 ## Security
 
 Please report vulnerabilities privately through GitHub's security advisories; see [SECURITY.md](SECURITY.md).
-This is unaudited testnet software. Do not put real funds behind it. The house bot is a scheduled job,
-so a game can wait up to about five minutes for the house reveal (see [Troubleshooting](#house-reveal-delayed)).
+This is unaudited testnet software. Do not put real funds behind it. The Worker cron settles every
+minute, so a game normally waits under a minute for the house reveal; the GitHub Actions fallback can
+take up to about five minutes (see [Troubleshooting](#house-reveal-delayed)).
 
 ## Contributing
 
@@ -281,7 +324,7 @@ MIT, see [LICENSE](LICENSE).
 
 ```mermaid
 flowchart LR
-  P[Player browser<br/>React + Vite + Varial] -->|place_bet / reveal_player| C[Soroban contract<br/>commit-reveal + escrow]
+  P[Player browser<br/>React + Vite + Freighter] -->|place_bet / reveal_player| C[Soroban contract<br/>commit-reveal + escrow]
   A[x402 Agent CLI<br/>agent/agent.mjs] -->|HTTP 402 USDC ticket| W[Cloudflare Worker<br/>Express API + KV]
   W -->|read games / build ticket| C
   P -->|RPC reads| C
@@ -309,9 +352,9 @@ keys. The house bot is a distinct key that commits and reveals the house secret.
 - **Submission pack**: `docs/submission.md` holds the DoraHacks Build description and a 2–3 minute
   demo video script.
 
-> Note: the "Verified on testnet" transactions below were captured on earlier testnet contract
-> builds as labelled in each section; the current contract is
-> `CBHHDDVQB7SSJCRCXZH5WAMF6XJFDB2YEAW6MTDLFIAAT7FOB3SEN443` (see the agent-round proof table above).
+> Note: the proof transactions below were captured on earlier, now superseded contract builds.
+> Current-contract proofs (agent rounds, player rounds and the jackpot) are in the two tables under
+> "Full Orbit changes" above, on `CBHHDDVQB7SSJCRCXZH5WAMF6XJFDB2YEAW6MTDLFIAAT7FOB3SEN443`.
 
 ## Screenshots
 
@@ -330,11 +373,13 @@ keys. The house bot is a distinct key that commits and reveals the house secret.
 ## Daily Draw
 
 One shared pot per UTC day. Enter with 1 testnet XLM (native payment to the house account with
-memo `dd:YYYY-MM-DD`). The Worker verifies the payment on Horizon, records the wallet in KV, and
-at 20:00 UTC draws one winner from the day's entries using a keyed SHA-256 seed and pays the pot
-(minus a 1 XLM network-fee reserve) from the house account. One entry per wallet per day; the
-Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery` and
-`POST /api/lottery/enter?player=G...&tx=<hash>&house=G...`.
+memo `dd:YYYY-MM-DD`). The Worker verifies the payment on Horizon (successful, sent by the player,
+memo contains the day, 1 XLM native payment to the house account), records the wallet in KV, and
+at 20:00 UTC draws one winner from the day's entries using `sha256(houseSecret:day)` and pays the
+pot minus a 0.1 XLM fee reserve from the house account. The house destination is derived from the
+Worker's house key; the `house` query parameter is only accepted when it matches that account.
+One entry per wallet per day; the Worker cron checks every minute whether a draw is due. Routes:
+`GET /api/lottery` and `POST /api/lottery/enter?player=G...&tx=<hash>&house=G...`.
 
 ## Security notes
 
@@ -346,11 +391,22 @@ Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery
 - **Commit-reveal limits.** The house must stay funded for payouts and must stay online for the
   reveal; if the house does not reveal, players can reclaim their stake with `refund` after
   24 hours. The house secret is derived deterministically from `HOUSE_SECRET` and rotated after
-  each settlement run, so an old secret is never reused for new bets.
+  each settlement run that revealed at least one game, so an old secret is never reused for new bets.
+- **Settlement endpoint.** `POST /api/settle` is public so the game page can request an instant
+  reveal, but it only accepts one positive integer `gameId`; the full-history scan and commitment
+  rotation run only inside the Worker cron. A full scan would be unbounded work and is never exposed
+  to arbitrary callers.
 - **Daily Draw.** Entries are verified on Horizon (source, destination, amount, memo) before
-  being stored; a transaction hash can only be used once. The payout is sent by the house account
-  and recorded with its tx hash in KV. KV list updates are read-modify-write, acceptable at
-  demo traffic.
+  being stored; the destination must be the house account derived from `HOUSE_SECRET`, so a player
+  cannot pay themselves and claim a free entry. A transaction hash can only be used once. The draw
+  seed includes the UTC day, so the winner order is not fixed across draws. The payout is sent by the
+  house account and recorded with its tx hash in KV. KV list updates are read-modify-write and a
+  payout-record write can fail after the payment was sent, both acceptable at demo traffic.
+- **Payout fairness.** On-chain payouts are fixed by the deployed contract. Coin Flip and War are
+  even-money (100% RTP before the jackpot), Low/High and RPS are about 95-97%, Plinko/Wheel/Crash/
+  Mines/Roulette are 94-99%, Exact is 83.3%, Two-dice Sum is 83.3-94.4%, and Lucky 100 Multi-Pick
+  (1-5 picks) has a much higher house edge. A house that refuses to reveal a winning game stalls it
+  until the player's 24h `refund`.
 - **Secrets handling.** No private key, seed or provider token is committed; gitleaks runs in CI
   with an allowlist only for public testnet contract addresses.
 - **Known limits.** No mainnet deployment, no third-party audit, Worker in-memory rate limiting
@@ -365,7 +421,7 @@ Worker cron checks every minute whether a draw is due. Routes: `GET /api/lottery
   plus a collision-safe fallback, covered by `lucky_draws_survive_colliding_windows`.
 - **Commitment rotation.** The Worker cron now rotates the house commitment only after a run that
   actually revealed a game (and once off the old index-400 cap), so an old revealed secret is never
-  reused and the 2000-index budget is spent on real settlements, not idle minutes.
+  reused and the 20000-index budget is spent on real settlements, not idle minutes.
 
 ## Path to mainnet
 
@@ -377,12 +433,13 @@ and real-user tests with money at stake. The repo is structured so those are add
 rewrites: the contract is the source of truth, the Worker only builds transactions/reads state, and
 the house key can move to a signer service without touching player flows.
 
-## Verified on testnet
+## Historical proofs (superseded contracts)
 
 > The table and jackpot proof below were captured on the build before `CCRC6SLT...` (identical
-> payout rules); the `CCRC6SLT...` round and the older agent round were captured on that contract,
-> which is now superseded by `CBSPFB4EP3AN72JFYRRPGAMANI77OQBJVBXKLCQQGHENNXJSR6F7JLMB`. Proofs for
-> the current contract are added below as they are captured.
+> payout rules); the `CCRC6SLT...` round and the older agent round were captured on that contract.
+> All of them are superseded by the current contract
+> `CBHHDDVQB7SSJCRCXZH5WAMF6XJFDB2YEAW6MTDLFIAAT7FOB3SEN443`; current-contract proofs are the agent
+> and Coin Flip/jackpot tables under "Full Orbit changes" above.
 >
 > On `CCRC6SLT...`, `place_bet_reveal` settled immediately: `place_bet_reveal` tx `8e92332c5b3340781705a1833d8424935dfeb1e3c6e406479e5b8bdf76e7be56`, house settle txs `2a3ddfa16fa5a2d4d5135406d48ab84ff522bff51b736088657a98e20ff2ade8`, `303931dc175c8c8931499dd54aa552892dcd38fab6600ddac3e9b5453ab64eb3`. 
 

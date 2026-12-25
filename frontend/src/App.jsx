@@ -1601,7 +1601,7 @@ const App = () => {
 
                 {/* Screen readers hear the result; the dice card is visual only. */}
                 <p className="sr-only" role="status" aria-live="polite">
-                  {describeGame(game)}
+                  {describeGame(game, isUsdcGame(game) ? "USDC" : "XLM")}
                 </p>
 
                 {result && (
@@ -1900,7 +1900,7 @@ const App = () => {
                 Pick your game
               </h2>
               <p className="text-muted mt-2">
-                Twelve provably fair games. Every round settles on Soroban with the same
+                Fourteen provably fair games. Every round settles on Soroban with the same
                 commit-reveal engine.
               </p>
             </div>

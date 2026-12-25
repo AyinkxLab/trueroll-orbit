@@ -4,8 +4,9 @@ Express API for TrueRoll plus the house bot that settles games.
 
 ## House bot
 
-The bot runs from `.github/workflows/house.yml` every five minutes and can be started by hand with
-`workflow_dispatch`. It needs these repository values:
+In production the Cloudflare Worker cron (`backend/worker.mjs`, every minute) settles games and
+rotates the commitment. The GitHub Actions workflow `.github/workflows/house.yml` is a fallback and
+can be started by hand with `workflow_dispatch`; it needs these repository values:
 
 | Name | Kind | Purpose |
 | --- | --- | --- |

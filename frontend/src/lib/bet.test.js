@@ -42,6 +42,15 @@ describe("describeGame", () => {
     expect(text).toBe("Game 7 settled. The die rolled 4. You won 12.5 XLM.");
   });
 
+  it("announces the payout in the table's token", () => {
+    const text = describeGame(
+      { id: 7, status: "Settled", roll: 4, payout: 125000000 },
+      "USDC",
+    );
+
+    expect(text).toBe("Game 7 settled. The die rolled 4. You won 12.5 USDC.");
+  });
+
   it("announces a loss", () => {
     expect(describeGame({ id: 8, status: "Settled", roll: 2, payout: 0 })).toBe(
       "Game 8 settled. The die rolled 2. You lost.",

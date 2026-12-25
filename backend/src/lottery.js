@@ -45,7 +45,9 @@ const writeKey = async (kv, key, value) => {
   await kv.put(key, JSON.stringify(value));
 };
 
-const SEED = (houseSecret) => crypto.createHash("sha256").update(String(houseSecret || "demo")).digest();
+// Daily seed: the day is hashed in so the winner order cannot be precomputed from one digest.
+const SEED = (houseSecret, day) =>
+  crypto.createHash("sha256").update(`${String(houseSecret || "demo")}:${day}`).digest();
 
 async function verifyEntryTx({ player, txHash, day, house, fetchImpl }) {
   const res = await fetchImpl(`${HORIZON()}/transactions/${txHash}`);
@@ -68,6 +70,9 @@ async function verifyEntryTx({ player, txHash, day, house, fetchImpl }) {
   if (!paid) throw new Error("Entry payment of 1 XLM to the house account was not found.");
 }
 
+const pickWinner = (houseSecret, day, entries) =>
+  entries[SEED(houseSecret, day).readUInt32BE(0) % entries.length];
+
 async function drawIfDue({ kv, houseSecret, now = new Date(), log = console, fetchImpl = fetch }) {
   const past = dayKey(new Date(now.getTime() - 86400000));
   const today = dayKey(now);
@@ -83,12 +88,15 @@ async function drawIfDue({ kv, houseSecret, now = new Date(), log = console, fet
       payload.winner = null;
       payload.txHash = null;
     } else {
-      const seed = SEED(houseSecret);
-      const pick = seed.readUInt32BE(0) % entries.length;
-      const winner = entries[pick];
+      // Never record a draw we cannot pay: the record would make every later run skip it.
+      if (!houseSecret) {
+        log.error?.("lottery payout skipped: HOUSE_SECRET is not configured");
+        continue;
+      }
+      const winner = pickWinner(houseSecret, day, entries);
       payload.winner = winner;
-      const payout = Math.max(0, entries.length * ENTRY_STROOPS - ENTRY_STROOPS / 10); // 1 XLM fee reserve
-      if (payout > 0 && houseSecret) {
+      const payout = Math.max(0, entries.length * ENTRY_STROOPS - ENTRY_STROOPS / 10); // 0.1 XLM fee reserve
+      if (payout > 0) {
         try {
           const { Keypair, Horizon, TransactionBuilder, Networks, Asset, BASE_FEE } = require("@stellar/stellar-sdk");
           const server = new Horizon.Server(HORIZON());
@@ -120,6 +128,19 @@ async function drawIfDue({ kv, houseSecret, now = new Date(), log = console, fet
 function createLotteryRouter({ kv, houseSecret, now = () => new Date(), fetchImpl = fetch } = {}) {
   const router = express.Router();
   const store = kv || memoryKv();
+  // The query's house address is only a hint. When the house key is configured,
+  // the entry must pay the key's own account; otherwise anyone could point it at
+  // themselves, pay 1 XLM to themselves and still enter the house-funded pot.
+  const expectedHouse = (() => {
+    if (!houseSecret) return null;
+    try {
+      const keypair = require("@stellar/stellar-sdk").Keypair.fromSecret(houseSecret);
+      return keypair.publicKey();
+    } catch {
+      return null;
+    }
+  })();
+  if (!expectedHouse) console.error("lottery: HOUSE_SECRET is missing or invalid; entries are closed");
 
   router.get("/", async (_req, res, next) => {
     try {
@@ -152,8 +173,14 @@ function createLotteryRouter({ kv, houseSecret, now = () => new Date(), fetchImp
       const txHash = String(req.query.tx || "");
       if (!/^G[A-Z2-7]{55}$/.test(player)) return res.status(400).json({ error: "Invalid player address." });
       if (!/^[0-9a-f]{64}$/i.test(txHash)) return res.status(400).json({ error: "Invalid transaction hash." });
+      if (!expectedHouse) {
+        return res.status(503).json({ error: "Daily Draw is not configured." });
+      }
       const house = String(req.query.house || "");
       if (!/^G[A-Z2-7]{55}$/.test(house)) return res.status(400).json({ error: "House address is required." });
+      if (house !== expectedHouse) {
+        return res.status(400).json({ error: "Entry must be paid to the house account." });
+      }
       const nowDate = now();
       const day = nextDrawDay(nowDate);
       const entriesKey = `lottery:entries:${day}`;
@@ -174,4 +201,12 @@ function createLotteryRouter({ kv, houseSecret, now = () => new Date(), fetchImp
   return router;
 }
 
-module.exports = { createLotteryRouter, drawIfDue, memoryKv, ENTRY_STROOPS, nextDrawDay, dayKey };
+module.exports = {
+  createLotteryRouter,
+  drawIfDue,
+  pickWinner,
+  memoryKv,
+  ENTRY_STROOPS,
+  nextDrawDay,
+  dayKey,
+};

@@ -146,7 +146,7 @@ const Sidebar = ({ address, onDisconnect, route = "play", apiUrl = API_URL }) =>
             ) : (
               <>
                 <p className="text-[11px] text-muted leading-relaxed">
-                  Connect Varial on Testnet to bet testnet XLM.
+                  Connect Freighter on Testnet to bet testnet XLM.
                 </p>
                 <button
                   type="button"

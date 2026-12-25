@@ -102,7 +102,7 @@ const WalletPage = ({ address, settled = [], token = "xlm", apiUrl = API_URL }) 
 
         {!address ? (
           <p className="text-sm font-bold text-muted">
-            Connect Varial in the header to see your wallet.
+            Connect Freighter in the header to see your wallet.
           </p>
         ) : (
           <>

@@ -1,0 +1,166 @@
+﻿{
+    "contractId":  "CBHHDDVQB7SSJCRCXZH5WAMF6XJFDB2YEAW6MTDLFIAAT7FOB3SEN443",
+    "capturedAt":  "2026-12-25",
+    "gameMode":  "coin (bet_type 4)",
+    "wagerStroops":  1000000,
+    "settlement":  "POST /api/settle?gameId=\u003cid\u003e (Worker house key); same reveal as the per-minute cron",
+    "player":  "GAXSH7JFX7IOX2X6UTIBU3RRBSSHO2MA6SDNKHXLHVXI2ZZHAIW6MGBP",
+    "rounds":  [
+                   {
+                       "gameId":  7,
+                       "guess":  0,
+                       "secret":  "06de0dbb0ac716b3b5458dba49682e86e90e7879e4f6d57a0fdead2b90a79286",
+                       "betTx":  "18e98d7815ce35ed2f612f07899b1c8c5d3e284cb1a2148fdee44f2bab61223c",
+                       "settleHashes":  [
+                                            "a19600398c59bd255b8ebaf40f16d405accffd1b2c6e48b1bc2e95e077ddbf26"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  0,
+                       "roll":  1,
+                       "streak":  0
+                   },
+                   {
+                       "gameId":  8,
+                       "guess":  1,
+                       "secret":  "966d2d3e8d32b3e7df776553013fea03c5453dbea7df26b6e54c0c6fc4128d4a",
+                       "betTx":  "af377bcf1a0c63cb9524931e5d7cf9e980abf73adbd32e667b679a97d2c0879e",
+                       "settleHashes":  [
+                                            "096ef0b51f6b2afca03f57a8da8aaf37ce435ba23f0305fdae7a0bbcf6b5cf38"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  0,
+                       "roll":  0,
+                       "streak":  0
+                   },
+                   {
+                       "gameId":  9,
+                       "guess":  1,
+                       "secret":  "15ce6dcc179799a93b0816f0e8b8807d774d2107f573e8519453c16ea5ccf206",
+                       "betTx":  "acbc481d79ed4e0c8f531022db34e9897ff82429112a892a06b4ba4cbc8e4e9f",
+                       "settleHashes":  [
+                                            "219dd556c53af97adf99518fd33041f53ad5a5157dcef75b48dfd76bfbc74368"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  2000000,
+                       "roll":  1,
+                       "streak":  1
+                   },
+                   {
+                       "gameId":  10,
+                       "guess":  1,
+                       "secret":  "9dab29b99ea659a2bd1c5c89665264e22d56396d355e11b01006db677e36facb",
+                       "betTx":  "9555014d6f7f090a0163111bf752e2ade6edc2cab7d59d538cdce2e49a68a68e",
+                       "settleHashes":  [
+                                            "b0d6740d640198d2b988761a8c32b1634a3a51c059763fa8dc9bba801b979ca8"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  0,
+                       "roll":  0,
+                       "streak":  0
+                   },
+                   {
+                       "gameId":  11,
+                       "guess":  0,
+                       "secret":  "bd9e0ba3ba5b4db4e15b19e0fcde8a0ac73c15be4b64a44b877726775fd8d9ce",
+                       "betTx":  "efbc7f8efafe8f0faee41df8239e149eda25e13275f58c6df8154af52ed18832",
+                       "settleHashes":  [
+                                            "f961496deebb88ec29af41281965c59929667f10b8905bab9dcaa16b66c76fd3"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  0,
+                       "roll":  1,
+                       "streak":  0
+                   },
+                   {
+                       "gameId":  12,
+                       "guess":  1,
+                       "secret":  "c1b5742276c36dcee0d13d9bacdbc5d1e4f060b9db552f4d00a0f4a229cbf1c9",
+                       "betTx":  "1b4d9e5c0099e7493b26dedc609d65e6f922b8e239e40ef338c7dda6e00dbf60",
+                       "settleHashes":  [
+                                            "c3e151768b07f8ef480ea81840d7d030113a541f82977b0cc65c88c3c8635088"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  0,
+                       "roll":  0,
+                       "streak":  0
+                   },
+                   {
+                       "gameId":  13,
+                       "guess":  0,
+                       "secret":  "34da0ed5eab76120370c53170ddb5aba713410efb8e27fdd5aefb9023914f49c",
+                       "betTx":  "8f4ccf26d433725a2780650f23516b60f66e54c88d7ac2157927e043402b2823",
+                       "settleHashes":  [
+                                            "db594bbda30c91bf9cb0a011aa70e57199bc27477280ef530473fede6421ef17"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  2000000,
+                       "roll":  0,
+                       "streak":  1
+                   },
+                   {
+                       "gameId":  14,
+                       "guess":  0,
+                       "secret":  "480315cdb1ddf9cd2c24ac7efbe62239094d0f46f24afa3375095644eab45f04",
+                       "betTx":  "604de84abed9a75b2965bd4ef5ebe8b46733ab722e103773dc1e503b7f8ff9e6",
+                       "settleHashes":  [
+                                            "986822d2125cfa69231f7bb8f803de147654b4aedc9ead4a9ef73009cdfeecbe"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  0,
+                       "roll":  1,
+                       "streak":  0
+                   },
+                   {
+                       "gameId":  15,
+                       "guess":  0,
+                       "secret":  "2c413981981eb3a0ed3fddf58e37a3d8eec574937a275a68638bd067e4226fb6",
+                       "betTx":  "0e0d2023e38159be3d2b95d7b5604c45c790dcc1975866730e0bead68b31f18c",
+                       "settleHashes":  [
+                                            "4027f6b3e6e156291e7774e845896706ef18305f37e0bf0a250a0c927a4b7353"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  2000000,
+                       "roll":  0,
+                       "streak":  1
+                   },
+                   {
+                       "gameId":  16,
+                       "guess":  1,
+                       "secret":  "52d61527824811e1d627410e4a92834d88b55f1d0bf9c76f0fe7f1eef30773a7",
+                       "betTx":  "912f580186f15a9263e2865e4f830cc94dc5bfb5b309ddc2e1f6bb5f5c565ae7",
+                       "settleHashes":  [
+                                            "74f371226e62fe904e01b869eed7ded7a37a657dc1bb540e9a936778200e245d"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  2000000,
+                       "roll":  1,
+                       "streak":  2
+                   },
+                   {
+                       "gameId":  17,
+                       "guess":  1,
+                       "secret":  "172fdf2e74be77d1e6d032bcb888aba9b0e844305a68f52dc895d40b4a7c5eba",
+                       "betTx":  "71b870a1dfb2d8428c2f3fdd41a329e675c2d7147dbe821388fd534a770f6cc9",
+                       "settleHashes":  [
+                                            "60377c4b930f98113dbd7cf3441cd320c722e836402b66cd095ce487ee225713"
+                                        ],
+                       "status":  "Settled",
+                       "payout":  2140000,
+                       "roll":  1,
+                       "streak":  3
+                   }
+               ],
+    "jackpotGame":  {
+                        "gameId":  17,
+                        "guess":  1,
+                        "secret":  "172fdf2e74be77d1e6d032bcb888aba9b0e844305a68f52dc895d40b4a7c5eba",
+                        "betTx":  "71b870a1dfb2d8428c2f3fdd41a329e675c2d7147dbe821388fd534a770f6cc9",
+                        "settleHashes":  [
+                                             "60377c4b930f98113dbd7cf3441cd320c722e836402b66cd095ce487ee225713"
+                                         ],
+                        "status":  "Settled",
+                        "payout":  2140000,
+                        "roll":  1,
+                        "streak":  3
+                    }
+}

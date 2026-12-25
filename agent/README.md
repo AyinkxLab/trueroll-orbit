@@ -40,7 +40,7 @@ AGENT_SECRET=S... npm start
 | `ROUNDS` | no | `1` | How many rounds to play |
 | `MODES` | no | `exact` | Comma list of modes cycled across rounds: `exact, low, high, sum, coin, war, rps, plinko, wheel, crash, mines, lotto` |
 | `GUESS` | no | per-mode default | Overrides the guess for every mode (for example `4` for exact, `20` for crash) |
-| `WAGER_STROOPS` | no | `1000000` | Bet size in stroops (min 1 XLM = 1000000) |
+| `WAGER_STROOPS` | no | `1000000` | Bet size in stroops (default 0.1 XLM = 1000000) |
 | `X402_NETWORK` | no | `stellar:testnet` | Must stay `stellar:testnet` |
 | `STELLAR_RPC_URL` | no | testnet RPC | Soroban RPC endpoint |
 | `SETTLE_TIMEOUT_MS` | no | `360000` | How long to wait for house settlement |
